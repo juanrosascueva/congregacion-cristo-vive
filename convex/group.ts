@@ -96,6 +96,27 @@ export const remove = mutation({
     if (!user || (user.role !== "admin" && user.role !== "pastor" && user.role !== "director")) {
       throw new Error("No autorizado");
     }
+    const group = await ctx.db.get(args.id);
+    if (!group) throw new Error("Grupo no encontrado.");
+    const [teens, scopes, enrollments, sessions, links, history, transitions] = await Promise.all([
+      ctx.db.query("teens").withIndex("by_groupId", q => q.eq("groupId", args.id)).collect(),
+      ctx.db.query("userScopes").withIndex("by_groupId", q => q.eq("groupId", args.id)).collect(),
+      ctx.db.query("ministryEnrollments").withIndex("by_groupId", q => q.eq("groupId", args.id)).collect(),
+      ctx.db.query("meetingSessions").collect().then(rows => rows.filter(row => row.groupId === args.id)),
+      ctx.db.query("publicRegistrationLinks").collect().then(rows => rows.filter(row => row.groupId === args.id)),
+      ctx.db.query("teenGroupHistory").collect().then(rows => rows.filter(row => row.previousGroupId === args.id || row.newGroupId === args.id)),
+      ctx.db.query("ministryTransitions").collect().then(rows => rows.filter(row => row.fromGroupId === args.id || row.toGroupId === args.id)),
+    ]);
+    const dependencies = [
+      { count: teens.length, label: "adolescentes" },
+      { count: scopes.length, label: "permisos asignados" },
+      { count: enrollments.length, label: "inscripciones" },
+      { count: sessions.length, label: "reuniones" },
+      { count: links.length, label: "enlaces de registro" },
+      { count: history.length, label: "registros históricos" },
+      { count: transitions.length, label: "transiciones" },
+    ].filter(item => item.count > 0).map(item => `${item.count} ${item.label}`).join(", ");
+    if (dependencies) throw new Error(`No se puede eliminar este grupo porque tiene ${dependencies}. Traslada esos registros primero.`);
     await ctx.db.delete(args.id);
   },
 });

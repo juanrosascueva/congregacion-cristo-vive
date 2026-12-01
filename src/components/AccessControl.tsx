@@ -51,7 +51,7 @@ export default function AccessControl() {
               : "text-ink/50 border-transparent hover:text-ink hover:bg-ink/5"
           }`}
         >
-          Roles Personalizados
+          Roles y permisos
         </button>
       </div>
       
@@ -269,6 +269,8 @@ function CampusManager() {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingCampusId, setDeletingCampusId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   const campuses = useQuery(api.campus.list, user && token ? { token } : "skip");
   const createCampus = useMutation(api.campus.create);
@@ -295,6 +297,20 @@ function CampusManager() {
       setName(""); setAddress(""); setEditingId(null); setShowForm(false);
     } catch (err: any) { alert(err.message); }
     finally { setSubmitting(false); }
+  };
+
+  const handleDelete = async (campus: any) => {
+    if (!confirm(`¿Eliminar la sede "${campus.name}"? Solo se eliminará si no tiene datos asociados.`)) return;
+    setDeleteError("");
+    setDeletingCampusId(campus._id);
+    try {
+      await deleteCampus({ token: token!, id: campus._id });
+      if (selectedCampus === campus._id) setSelectedCampus(null);
+    } catch (err: any) {
+      setDeleteError(err.message || "No se pudo eliminar la sede.");
+    } finally {
+      setDeletingCampusId(null);
+    }
   };
 
   return (
@@ -340,6 +356,8 @@ function CampusManager() {
         </div>
       )}
 
+      {deleteError && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-xs text-danger-700">{deleteError}</p>}
+
       <div className="space-y-2">
         {(campuses || []).map((c: any) => (
           <div key={c._id}>
@@ -357,9 +375,9 @@ function CampusManager() {
                 title="Editar">
                 <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
               </button>
-              <button onClick={() => { if (confirm(`¿Eliminar sede "${c.name}"?`)) deleteCampus({ token: token!, id: c._id }); }}
-                className="w-6 h-6 rounded-full bg-ink/5 flex items-center justify-center text-ink/30 hover:text-danger-600 hover:bg-danger-50 transition"
-                title="Eliminar">
+              <button onClick={() => handleDelete(c)} disabled={deletingCampusId === c._id}
+                className="w-6 h-6 rounded-full bg-ink/5 flex items-center justify-center text-ink/30 hover:text-danger-600 hover:bg-danger-50 transition disabled:opacity-40"
+                title="Eliminar sede vacía" aria-label={`Eliminar sede ${c.name}`}>
                 <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             </div>
@@ -440,7 +458,7 @@ function MinistryManager({ campusId, campusName }: { campusId: string; campusNam
             >
               {m.name}
             </button>
-            <button onClick={() => { if (confirm(`¿Eliminar ministerio "${m.name}"?`)) deleteMinistry({ token: token!, id: m._id }); }}
+            <button onClick={async () => { if (confirm(`¿Eliminar ministerio "${m.name}"? Solo se eliminará si no tiene grupos ni registros asociados.`)) { try { await deleteMinistry({ token: token!, id: m._id }); } catch (err: any) { alert(err.message || "No se pudo eliminar el ministerio."); } } }}
               className="w-5 h-5 rounded-full bg-ink/5 flex items-center justify-center text-ink/20 hover:text-danger-600 hover:bg-danger-50 transition"
               title="Eliminar">
               <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -519,7 +537,7 @@ function GroupManager({ ministryId, ministryName }: { ministryId: string; minist
               <path d="M23 21v-2a4 4 0 00-3-3.87" /><path d="M16 3.13a4 4 0 010 7.75" />
             </svg>
             <span className="flex-1 text-xs truncate">{g.name}</span>
-            <button onClick={() => { if (confirm(`¿Eliminar grupo "${g.name}"?`)) deleteGroup({ token: token!, id: g._id }); }}
+            <button onClick={async () => { if (confirm(`¿Eliminar grupo "${g.name}"? Solo se eliminará si no tiene registros asociados.`)) { try { await deleteGroup({ token: token!, id: g._id }); } catch (err: any) { alert(err.message || "No se pudo eliminar el grupo."); } } }}
               className="w-4 h-4 rounded-full bg-ink/5 flex items-center justify-center text-ink/20 hover:text-danger-600 hover:bg-danger-50 transition"
               title="Eliminar">
               <svg className="w-2 h-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -547,6 +565,7 @@ const PERMISSION_DEFS = [
   { id: "use_ai", label: "Usar IA Pastoral", desc: "Acceso al análisis de asistencia y chats" },
   { id: "view_sensitive_pastoral", label: "Ver pastoral sensible", desc: "Acceso a bitácoras confidenciales y señales sensibles" },
 ];
+const SYSTEM_ROLE_NAMES = new Set(["Administrador", "Pastor", "Director", "Coordinador", "Líder", "Ayudante"]);
 
 function UserPermissionsManager({ user }: { user: any }) {
   const { token } = useAuth();
@@ -924,6 +943,7 @@ function CustomRolesManager() {
   const [name, setName] = useState("");
   const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingSystemRole, setEditingSystemRole] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const customRoles = useQuery(api.customRoles.list, token ? { token } : "skip");
@@ -989,6 +1009,7 @@ function CustomRolesManager() {
           onClick={() => {
             setShowForm(!showForm);
             setEditingId(null);
+            setEditingSystemRole(false);
             setName("");
             setSelectedPerms([]);
           }}
@@ -1007,9 +1028,11 @@ function CustomRolesManager() {
               type="text"
               value={name}
               onChange={e => setName(e.target.value)}
+              disabled={editingSystemRole}
               placeholder="Ej: Líder de Música, Ayudante Célula"
-              className="w-full bg-card border border-ink/10 rounded-xl px-3.5 py-2 text-sm"
+              className="w-full bg-card border border-ink/10 rounded-xl px-3.5 py-2 text-sm disabled:opacity-60"
             />
+            {editingSystemRole && <p className="mt-1 text-[10px] text-ink/45">El nombre de los roles base se mantiene fijo; puedes cambiar sus permisos.</p>}
           </div>
 
           <div>
@@ -1073,6 +1096,7 @@ function CustomRolesManager() {
               <button
                 onClick={() => {
                   setEditingId(r._id);
+                  setEditingSystemRole(SYSTEM_ROLE_NAMES.has(r.name));
                   setName(r.name);
                   setSelectedPerms(r.permissions);
                   setShowForm(true);
@@ -1084,12 +1108,14 @@ function CustomRolesManager() {
               </button>
               <button
                 onClick={() => {
-                  if (confirm(`¿Eliminar el rol "${r.name}"? Los usuarios que lo tengan asignado perderán los permisos por defecto de este rol.`)) {
-                    removeRole({ token: token!, id: r._id });
+                  if (confirm(`¿Eliminar el rol "${r.name}"? Solo se puede eliminar cuando no tenga usuarios ni ámbitos asignados.`)) {
+                    removeRole({ token: token!, id: r._id }).catch((err: any) => alert(err.message || "No se pudo eliminar el rol."));
                   }
                 }}
-                className="w-7 h-7 rounded-full bg-ink/5 flex items-center justify-center text-ink/30 hover:text-danger-600 hover:bg-danger-50 transition pressable"
-                title="Eliminar"
+                disabled={SYSTEM_ROLE_NAMES.has(r.name)}
+                className="w-7 h-7 rounded-full bg-ink/5 flex items-center justify-center text-ink/30 hover:text-danger-600 hover:bg-danger-50 transition pressable disabled:opacity-30 disabled:hover:bg-ink/5 disabled:hover:text-ink/30"
+                title={SYSTEM_ROLE_NAMES.has(r.name) ? "Rol del sistema protegido" : "Eliminar rol sin asignaciones"}
+                aria-label={`Eliminar rol ${r.name}`}
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>

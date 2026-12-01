@@ -10,3 +10,9 @@ Thumbs.db
 
 .vercel
 .env*.local
+.migration/
+.playwright-cli/
+.playwright-mcp/
+/auth-*.png
+/design-qa*.png
+/output/playwright/

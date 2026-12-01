@@ -1,4 +1,4 @@
-import { useState, createContext, useContext, useCallback, useMemo } from "react";
+import { useState, useEffect, createContext, useContext, useCallback, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useAuth } from "./useAuth";
@@ -44,13 +44,24 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
   const [scope, setScopeState] = useState<ActiveScope>(loadScope);
 
   const campuses = useQuery(api.campus.list, user && token ? { token } : "skip");
+  const validCampus = !scope.campusId || campuses?.some((campus) => campus._id === scope.campusId) === true;
+  // ponytail: discard stale local campus IDs instead of migrating them; a migration is only needed if campus IDs are intentionally remapped.
+  const activeScope = campuses === undefined || !validCampus ? {} : scope;
+
+  useEffect(() => {
+    if (campuses !== undefined && scope.campusId && !validCampus) {
+      setScopeState({});
+      saveScope({});
+    }
+  }, [campuses, scope.campusId, validCampus]);
+
   const ministries = useQuery(
     api.ministry.list,
-    user && token && scope.campusId ? { token, campusId: scope.campusId as any } : "skip"
+    user && token && activeScope.campusId ? { token, campusId: activeScope.campusId as any } : "skip"
   );
   const groups = useQuery(
     api.group.list,
-    user && token && scope.ministryId ? { token, ministryId: scope.ministryId as any } : "skip"
+    user && token && activeScope.ministryId ? { token, ministryId: activeScope.ministryId as any } : "skip"
   );
 
   const setScope = useCallback((newScope: ActiveScope) => {
@@ -58,22 +69,22 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
     saveScope(newScope);
   }, []);
 
-  const canViewAll = user?.role === "pastor" || !scope.campusId;
+  const canViewAll = user?.role === "pastor" || !activeScope.campusId;
 
   const scopeLabel = useMemo(() => {
-    if (!scope.campusId) return "Toda la iglesia";
-    let label = scope.campusName || "Sede";
-    if (scope.ministryName) label += ` / ${scope.ministryName}`;
-    if (scope.groupName) label += ` / ${scope.groupName}`;
+    if (!activeScope.campusId) return "Toda la iglesia";
+    let label = activeScope.campusName || "Sede";
+    if (activeScope.ministryName) label += ` / ${activeScope.ministryName}`;
+    if (activeScope.groupName) label += ` / ${activeScope.groupName}`;
     return label;
-  }, [scope]);
+  }, [activeScope]);
 
   const value = useMemo(() => ({
-    scope,
+    scope: activeScope,
     setScope,
     canViewAll,
     scopeLabel,
-  }), [scope, setScope, canViewAll, scopeLabel]);
+  }), [activeScope, setScope, canViewAll, scopeLabel]);
 
   return (
     <ScopeContext.Provider value={value}>
