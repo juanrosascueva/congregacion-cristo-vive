@@ -194,6 +194,7 @@ export default defineSchema({
     campusId: v.optional(v.id("campus")),
     directoryName: v.optional(v.string()),
     email: v.optional(v.string()),
+    portalUserId: v.optional(v.id("users")),
     firstVisit: v.optional(v.string()),
     integrationStage: v.optional(v.union(v.literal("visit"), v.literal("contacted"), v.literal("connected"), v.literal("member"))),
     responsibleUserId: v.optional(v.id("users")),
@@ -214,6 +215,7 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_directory", ["organizationId", "campusId", "status"])
     .index("by_directory_name", ["organizationId", "campusId", "directoryName"])
+    .index("by_portal_user", ["portalUserId"])
     .searchIndex("search_directory", { searchField: "directoryName", filterFields: ["organizationId", "campusId", "status"] }),
 
   familyRelationships: defineTable({
@@ -261,6 +263,7 @@ export default defineSchema({
     organizationId: v.id("organizations"),
     campusId: v.id("campus"),
     groupId: v.optional(v.id("group")),
+    trainingLessonId: v.optional(v.id("trainingLessons")),
     date: v.string(),
     startTime: v.string(),
     endTime: v.string(),
@@ -290,6 +293,55 @@ export default defineSchema({
     endedAt: v.optional(v.string()),
   }).index("by_group_person", ["groupId", "personId"])
     .index("by_person", ["personId"]),
+
+  trainingCourses: defineTable({
+    organizationId: v.id("organizations"),
+    campusId: v.id("campus"),
+    school: v.string(),
+    title: v.string(),
+    description: v.optional(v.string()),
+    prerequisiteId: v.optional(v.id("trainingCourses")),
+    archived: v.boolean(),
+    createdAt: v.string(),
+  }).index("by_campus", ["organizationId", "campusId"]),
+
+  trainingEditions: defineTable({
+    organizationId: v.id("organizations"),
+    campusId: v.id("campus"),
+    courseId: v.id("trainingCourses"),
+    name: v.string(),
+    facilitatorId: v.id("users"),
+    state: v.union(v.literal("open"), v.literal("closed")),
+    createdAt: v.string(),
+  }).index("by_course", ["courseId"]).index("by_facilitator", ["facilitatorId"]),
+
+  trainingLessons: defineTable({
+    editionId: v.id("trainingEditions"),
+    activityId: v.id("churchActivities"),
+    title: v.string(),
+    videoUrl: v.optional(v.string()),
+    materialUrl: v.optional(v.string()),
+    evaluation: v.optional(v.string()),
+    passingScore: v.optional(v.number()),
+  }).index("by_edition", ["editionId"]).index("by_activity", ["activityId"]),
+
+  trainingEnrollments: defineTable({
+    editionId: v.id("trainingEditions"),
+    courseId: v.id("trainingCourses"),
+    personId: v.id("people"),
+    joinedAt: v.string(),
+    certificateCode: v.optional(v.string()),
+    completedAt: v.optional(v.string()),
+  }).index("by_edition_person", ["editionId", "personId"]).index("by_person_course", ["personId", "courseId"]),
+
+  trainingProgress: defineTable({
+    enrollmentId: v.id("trainingEnrollments"),
+    lessonId: v.id("trainingLessons"),
+    attendance: v.optional(v.union(v.literal("present"), v.literal("absent"), v.literal("excused"))),
+    score: v.optional(v.number()),
+    answer: v.optional(v.string()),
+    reportedAt: v.string(),
+  }).index("by_enrollment_lesson", ["enrollmentId", "lessonId"]),
 
   ministryEnrollments: defineTable({
     personId: v.id("people"),

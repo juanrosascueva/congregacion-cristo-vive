@@ -55,12 +55,13 @@ export async function getSession(
 
 export async function getUserFromToken(
   ctx: QueryCtx,
-  token: string | undefined | null
+  token: string | undefined | null,
+  allowMember = false,
 ): Promise<Doc<"users"> | null> {
   const session = await getSession(ctx, token);
   if (!session) return null;
   const user = await ctx.db.get(session.userId);
-  return user?.isActive ? user : null;
+  return user?.isActive && (allowMember || user.role !== "member") ? user : null;
 }
 
 export async function cleanExpiredSession(

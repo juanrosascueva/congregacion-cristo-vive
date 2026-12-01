@@ -21,6 +21,7 @@ import Administracion from "./components/Administracion";
 import ChurchDirectory from "./components/ChurchDirectory";
 import VisitorRegistration from "./components/VisitorRegistration";
 import ChurchCalendar from "./components/ChurchCalendar";
+import ChurchTraining, { MyTraining } from "./components/ChurchTraining";
 
 const DARK_KEY = "cristovive_dark_mode";
 
@@ -50,7 +51,7 @@ function AppContent() {
     return <PublicTeenRegistration publicToken={publicRegistrationToken || ""} shortCode={shortRegistrationCode} />;
   }
 
-  const { user, loading: authLoading } = useAuth();
+  const { user, token, logout, loading: authLoading } = useAuth();
 
   if (passwordResetToken !== null && passwordResetToken !== undefined) {
     return <LoginPage initialResetToken={passwordResetToken} onRecoveryComplete={() => setPasswordResetToken(null)} />;
@@ -71,6 +72,16 @@ function AppContent() {
     return <LoginPage />;
   }
 
+  if (user.role === "member" && token) {
+    return <main className="mx-auto min-h-screen max-w-4xl space-y-4 px-4 py-6 text-ink">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><p className="text-sm font-semibold text-primary-700">Congregación Cristo Vive</p><h1 className="font-display text-3xl font-bold">Mis cursos</h1></div>
+        <button className="game-pill game-pill--outline" onClick={() => void logout()}>Cerrar sesión</button>
+      </header>
+      <MyTraining token={token} />
+    </main>;
+  }
+
   return <AuthenticatedApp />;
 }
 
@@ -87,6 +98,7 @@ function AuthenticatedApp() {
   const { token } = useAuth();
   const { scope } = useScope();
   const pilot = useQuery(api.people.pilot, token ? { token } : "skip");
+  const training = useQuery(api.training.access, token ? { token } : "skip");
   const allTeens = useQuery(api.teens.list, token ? { token } : {});
   
   const teens = useMemo(() => {
@@ -143,6 +155,9 @@ function AuthenticatedApp() {
       case "calendario":
         return pilot && token ? <ChurchCalendar {...pilot} token={token} onOpenAttendance={() => navigate("asistencia")} /> :
           <p className="p-4 text-sm">El calendario no está habilitado para tu cuenta.</p>;
+      case "formacion":
+        return training && token ? <ChurchTraining {...training} token={token} /> :
+          <p className="p-4 text-sm">Formación no está habilitada para tu cuenta.</p>;
       case "dashboard":
         return (
           <Dashboard
@@ -189,7 +204,7 @@ function AuthenticatedApp() {
   };
 
   return (
-    <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark} showChurchDirectory={Boolean(pilot)}>
+    <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark} showChurchDirectory={Boolean(pilot)} showTraining={Boolean(training)}>
       {renderView()}
     </Layout>
   );

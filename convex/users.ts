@@ -137,14 +137,14 @@ export const getMe = query({
   handler: async (ctx, args) => {
     if (!args.token) return null;
     await checkAndSeedRoles(ctx);
-    const user = await getUserFromToken(ctx, args.token);
+    const user = await getUserFromToken(ctx, args.token, true);
     if (!user) return null;
     return {
       _id: user._id,
       email: user.email,
       name: user.name,
       role: user.role,
-      permissions: await getEffectivePermissions(ctx, user.role, user.permissions),
+      permissions: user.role === "member" ? [] : await getEffectivePermissions(ctx, user.role, user.permissions),
       avatar: user.avatarStorageId ? (await ctx.storage.getUrl(user.avatarStorageId)) || undefined : user.avatar,
       phone: user.phone,
       birthDate: user.birthDate,

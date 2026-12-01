@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Congregación Cristo Vive",
+  "short_name": "Cristo Vive",
+  "description": "Portal de la Congregación Cristo Vive",
+  "lang": "es-PE",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f2ff",
+  "theme_color": "#5840bf",
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

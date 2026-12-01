@@ -16,6 +16,12 @@ if (!import.meta.env.VITE_CONVEX_URL) {
 
 const convex = new ConvexReactClient(convexUrl);
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/service-worker.js").catch(() => {});
+  }, { once: true });
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ConvexProvider client={convex}>

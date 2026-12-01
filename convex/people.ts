@@ -154,9 +154,10 @@ export const update = mutation({
     const nextActionDate = cleanDate(args.nextActionDate);
     if ((nextAction?.length ?? 0) > 300 || (nextActionDate && !nextAction)) throw new ConvexError("Escribe la próxima acción para asignarle una fecha.");
     const teenEnrollment = await enrollmentsFor(ctx, person._id).filter((q) => q.neq(q.field("teenId"), undefined)).first();
-    const profile = teenEnrollment ? {} : cleanIdentity(args);
+    const identityChanges = teenEnrollment ? undefined : cleanIdentity(args);
     await ctx.db.patch(person._id, {
-      ...profile, firstVisit: cleanDate(args.firstVisit), integrationStage: args.integrationStage,
+      ...identityChanges, firstVisit: cleanDate(args.firstVisit), integrationStage: args.integrationStage,
+      portalUserId: identityChanges && identityChanges.email !== person.email ? undefined : person.portalUserId,
       nextAction: nextAction || undefined, nextActionDate, updatedAt: new Date().toISOString(),
       responsibleUserId: args.takeResponsibility ? user._id : person.responsibleUserId,
     });

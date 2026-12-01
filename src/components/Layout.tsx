@@ -17,6 +17,7 @@ const ROUTES = [
   { id: "jovenes", label: "Adolescentes", icon: "users", section: "operacion" },
   { id: "personas", label: "Personas y familias", icon: "users", section: "operacion" },
   { id: "calendario", label: "Calendario", icon: "check", section: "operacion" },
+  { id: "formacion", label: "Formación", icon: "clipboard", section: "operacion" },
   { id: "seguimiento", label: "Seguimiento", icon: "clipboard", section: "operacion" },
   { id: "reportes", label: "Analítica", icon: "chart", perms: ["canViewReports"], section: "analitica" },
   { id: "administracion", label: "Administración", icon: "settings", perms: ["canManageSettings", "canManageUsers"], section: "administracion" },
@@ -29,6 +30,7 @@ interface LayoutProps {
   dark?: boolean;
   setDark?: (v: boolean) => void;
   showChurchDirectory?: boolean;
+  showTraining?: boolean;
 }
 
 export default function Layout({
@@ -38,6 +40,7 @@ export default function Layout({
   dark,
   setDark,
   showChurchDirectory,
+  showTraining,
 }: LayoutProps) {
   const [chatOpen, setChatOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -47,8 +50,9 @@ export default function Layout({
   
   const visibleRoutes = ROUTES.filter((route) =>
     (!["personas", "calendario"].includes(route.id) || showChurchDirectory) &&
+    (route.id !== "formacion" || showTraining) &&
     (!route.perms || route.perms.some((permission) => (auth as any)[permission])));
-  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "reportes", "administracion"].includes(route.id));
+  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "formacion", "reportes", "administracion"].includes(route.id));
   const extraRouteActive = extraRoutes.some((route) => route.id === currentRoute);
 
   const displaySubtitle = scope.campusId ? scopeLabel : "Ministerio de Adolescentes";

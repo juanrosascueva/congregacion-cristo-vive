@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
 interface ResponsiveSheetProps {
@@ -18,22 +18,21 @@ export default function ResponsiveSheet({
   progress,
   desktopMaxWidthClass = "sm:max-w-4xl",
 }: ResponsiveSheetProps) {
+  const headingId = useId();
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const previousFocus = document.activeElement;
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
-
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
+    dialog.current?.focus({ preventScroll: true });
     return () => {
-      document.removeEventListener("keydown", handler);
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
   return createPortal(
     <div
@@ -43,16 +42,43 @@ export default function ResponsiveSheet({
       }}
     >
       <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onClose();
+          }
+          if (event.key !== "Tab") return;
+          event.stopPropagation();
+          const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]',
+          )].filter((node) => node.getClientRects().length > 0);
+          const first = nodes[0];
+          const last = nodes[nodes.length - 1];
+          if (!first || !last) { event.preventDefault(); return; }
+          const focused = document.activeElement;
+          if (focused === event.currentTarget || (event.shiftKey ? focused === first : focused === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        }}
         className={`w-full h-[100dvh] bg-paper flex flex-col sm:h-auto sm:max-h-[90vh] sm:rounded-card sm:shadow-soft ${desktopMaxWidthClass}`}
       >
         <div className="shrink-0 border-b border-ink/5 bg-paper px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:px-5 sm:py-5 sm:rounded-t-card sticky top-0 z-10">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="font-display font-bold text-base sm:text-lg min-w-0 truncate">{title}</h3>
+            <h3 id={headingId} className="font-display font-bold text-base sm:text-lg min-w-0 truncate">{title}</h3>
             <button
+              type="button"
+              aria-label="Cerrar diálogo"
               onClick={onClose}
               className="w-8 h-8 rounded-full bg-ink/5 hover:bg-ink/10 text-ink/50 hover:text-ink/80 flex items-center justify-center shrink-0 pressable"
             >
               <svg
+                aria-hidden="true"
                 className="w-4 h-4"
                 viewBox="0 0 24 24"
                 fill="none"

@@ -51,7 +51,7 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
         meetings.length === 0 ? <p>No hay actividades en este mes.</p> :
         <ul className="divide-y divide-ink/10">{meetings.map(({ id, date, event, title, type, status }) => <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div><p className="font-semibold">{title}</p><p className="text-sm text-ink/70">{date}{event ? ` · ${event.startTime}–${event.endTime}` : ""} · {type}{event?.place ? ` · ${event.place}` : ""}{status === "canceled" ? " · Cancelada" : status === "completed" ? " · Cerrada" : ""}</p></div>
-          <div className="flex flex-wrap gap-2">{event ? status === "planned" && <>
+          <div className="flex flex-wrap gap-2">{event?.trainingLessonId ? <span className="text-sm text-ink/70">Gestionada en Formación</span> : event ? status === "planned" && <>
             <button className={outline} onClick={() => setRoster(event)} aria-label={`Asistencia de ${title}`}>Asistencia</button>
             <button className={outline} onClick={() => setForm(event)} aria-label={`Editar ${title}`}>Editar</button>
             <button className={outline} disabled={busy} onClick={async () => {

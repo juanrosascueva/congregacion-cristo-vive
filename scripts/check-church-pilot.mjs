@@ -93,4 +93,41 @@ assert.equal((await client.query(api.churchCalendar.roster, { ...context, activi
 await assert.rejects(() => client.mutation(api.churchCalendar.update, { ...editable, activityId: ids[1], date: "2027-01-13" }));
 const { activities } = await client.query(api.churchCalendar.list, { ...context, from: "2027-01-01", to: "2027-01-31" });
 assert.deepEqual(activities.map(({ date }) => date), ["2027-01-04", "2027-01-12", "2027-01-18"]);
-console.log("Church pilot OK: legacy history, role and campus checks, visits, families, recurrence and attendance.");
+
+const member = { email: "student@example.invalid", password: randomUUID() };
+await client.mutation(api.users.register, { ...member, token, name: "Estudiante de prueba", role: "member" });
+const studentId = await client.mutation(api.people.create, { ...context, firstName: "Estudiante", lastName: "De prueba", email: member.email });
+await client.mutation(api.training.linkParticipant, { ...context, personId: studentId, email: member.email });
+const student = await client.mutation(api.users.login, member);
+assert.equal((await client.query(api.users.getMe, { token: student.token })).role, "member");
+assert.deepEqual(await client.query(api.campus.list, { token: student.token }), []);
+
+const courseId = await client.mutation(api.training.saveCourse, { ...context, school: "Discipulado", title: "Fundamentos", archived: false });
+const advanced = await client.mutation(api.training.saveCourse, { ...context, school: "Discipulado", title: "Servicio", prerequisiteId: courseId, archived: false });
+await assert.rejects(() => client.mutation(api.training.saveCourse, { ...context, courseId, school: "Discipulado", title: "Fundamentos", prerequisiteId: advanced, archived: false }));
+const editionId = await client.mutation(api.training.openEdition, { ...context, courseId, name: "Piloto", facilitatorEmail: helper.email });
+const advancedEdition = await client.mutation(api.training.openEdition, { ...context, courseId: advanced, name: "Piloto" });
+await assert.rejects(() => client.mutation(api.training.enroll, { ...context, editionId: advancedEdition, personId: studentId }));
+const facilitator = { campusId, editionId, token: restricted.token };
+assert.equal((await client.query(api.training.edition, facilitator)).edition._id, editionId);
+await assert.rejects(() => client.query(api.training.edition, { ...facilitator, editionId: advancedEdition }));
+const lessonId = await client.mutation(api.training.addLesson, {
+  ...facilitator, title: "Primera clase", date: "2027-01-18", startTime: "10:00", endTime: "11:00",
+  evaluation: "Resume la sesión.", passingScore: 70,
+});
+const enrollmentId = await client.mutation(api.training.enroll, { ...facilitator, personId: studentId });
+const listener = { token: student.token, enrollmentId, lessonId };
+assert.equal((await client.query(api.training.myCourses, { token: student.token }))[0].enrollment._id, enrollmentId);
+await assert.rejects(() => client.mutation(api.training.submitAnswer, { ...listener, token: restricted.token, answer: "Ajena." }));
+await client.mutation(api.training.submitAnswer, { ...listener, answer: "Mi respuesta." });
+await assert.rejects(() => client.mutation(api.training.issueCertificate, { ...facilitator, enrollmentId }));
+await client.mutation(api.training.mark, { ...facilitator, enrollmentId, lessonId, attendance: "present", score: 92 });
+await client.mutation(api.training.close, facilitator);
+const certificate = await client.mutation(api.training.issueCertificate, { ...facilitator, enrollmentId });
+assert.equal(await client.mutation(api.training.issueCertificate, { ...facilitator, enrollmentId }), certificate);
+const [myCourse] = await client.query(api.training.myCourses, { token: student.token });
+assert.equal(myCourse.enrollment.certificateCode, certificate);
+assert.equal(myCourse.progress[0].answer, "Mi respuesta.");
+assert.equal(myCourse.progress[0].score, 92);
+assert(await client.mutation(api.training.enroll, { ...context, editionId: advancedEdition, personId: studentId }));
+console.log("Church pilot OK: legacy history, roles, visits, families, calendar, attendance and course certification.");

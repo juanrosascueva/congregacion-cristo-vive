@@ -18,6 +18,7 @@ const intentionallyExcluded = new Set([
   "passwordReset.requestPasswordReset", "passwordReset.completePasswordReset",
   "visitorRegistration.form", "visitorRegistration.submit", "visitorRegistration.issue", "visitorRegistration.links",
   "visitorRegistration.revoke", "visitorRegistration.pending", "visitorRegistration.review",
+  "training.linkParticipant", "training.results", "training.myCourses", "training.submitAnswer",
 ]);
 function takesToken(args, source, visited = new Set()) {
   if (/token\s*:\s*v\.(?:optional\(\s*v\.)?string/.test(args)) return true;

@@ -8,6 +8,6 @@ export const authenticate = query({
     const session = await getSession(ctx, token);
     if (!session || session.userAgent !== "FARO MCP") return false;
     const user = await ctx.db.get(session.userId);
-    return user?.isActive ? { role: user.role } : false;
+    return user?.isActive && user.role !== "member" ? { role: user.role } : false;
   },
 });

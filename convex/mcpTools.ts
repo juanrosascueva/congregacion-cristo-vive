@@ -46,6 +46,10 @@ const entries: Array<[string, McpToolKind]> = [
   ["churchCalendar.list", "query"], ["churchCalendar.groups", "query"], ["churchCalendar.create", "mutation"],
   ["churchCalendar.update", "mutation"], ["churchCalendar.cancel", "mutation"], ["churchCalendar.roster", "query"],
   ["churchCalendar.mark", "mutation"], ["churchCalendar.setMembership", "mutation"],
+  ["training.access", "query"], ["training.list", "query"], ["training.edition", "query"],
+  ["training.saveCourse", "mutation"], ["training.openEdition", "mutation"], ["training.addLesson", "mutation"],
+  ["training.searchParticipants", "query"], ["training.enroll", "mutation"], ["training.mark", "mutation"],
+  ["training.issueCertificate", "mutation"], ["training.close", "mutation"],
   ["ppp.calculateAllPpp", "action"], ["ppp.getPppRanking", "query"], ["ppp.getTeenPpp", "query"],
   ["teens.list", "query"], ["teens.get", "query"], ["teens.create", "mutation"], ["teens.update", "mutation"], ["teens.remove", "mutation"],
   ["teens.bulkAssignLeader", "mutation"], ["teens.listLeaderAssignments", "query"], ["teens.detectDuplicates", "query"],
@@ -82,6 +86,8 @@ const tokenAware = new Set([
   "people.create", "people.update", "people.setArchived", "people.setRelationship", "people.recordConsent",
   "churchCalendar.list", "churchCalendar.groups", "churchCalendar.create", "churchCalendar.update", "churchCalendar.cancel",
   "churchCalendar.roster", "churchCalendar.mark", "churchCalendar.setMembership",
+  "training.access", "training.list", "training.edition", "training.saveCourse", "training.openEdition", "training.addLesson",
+  "training.searchParticipants", "training.enroll", "training.mark", "training.issueCertificate", "training.close",
   "auditLog.log", "auditLog.recordExport", "auditLog.recordJournalView", "auditLog.list", "campus.list", "campus.get", "campus.create", "campus.update", "campus.remove",
   "contactLogs.listByTeen", "contactLogs.getContactContext", "contactLogs.create", "crisis.updateStatus", "crisis.reviewAlert", "crisis.markAttended",
   "crisis.getUnattendedAlerts", "crisis.getAllAlerts", "crisis.getAlertsByTeen", "crisis.listActions", "customRoles.list", "customRoles.create", "customRoles.update",
@@ -108,6 +114,25 @@ const calendarFields = {
 };
 const calendarRequired = ["campusId", "date", "startTime", "endTime", "title", "type"];
 const schemas: Record<string, object> = {
+  "training.list": objectSchema({ campusId: stringField }, ["campusId"]),
+  "training.edition": objectSchema({ campusId: stringField, editionId: stringField }, ["campusId", "editionId"]),
+  "training.saveCourse": objectSchema({
+    ...optionalStringFields(["campusId", "courseId", "school", "title", "description", "prerequisiteId"]),
+    archived: { type: "boolean" },
+  }, ["campusId", "school", "title", "archived"]),
+  "training.openEdition": objectSchema(optionalStringFields(["campusId", "courseId", "name", "facilitatorEmail"]), ["campusId", "courseId", "name"]),
+  "training.addLesson": objectSchema({
+    ...optionalStringFields(["campusId", "editionId", "title", "date", "startTime", "endTime", "videoUrl", "materialUrl", "evaluation"]),
+    passingScore: { type: "integer", minimum: 1, maximum: 100 },
+  }, ["campusId", "editionId", "title", "date", "startTime", "endTime"]),
+  "training.searchParticipants": objectSchema(optionalStringFields(["campusId", "editionId", "search"]), ["campusId", "editionId", "search"]),
+  "training.enroll": objectSchema(optionalStringFields(["campusId", "editionId", "personId"]), ["campusId", "editionId", "personId"]),
+  "training.mark": objectSchema({
+    ...optionalStringFields(["campusId", "editionId", "enrollmentId", "lessonId"]),
+    attendance: { type: "string", enum: ["present", "absent", "excused"] }, score: { type: "integer", minimum: 0, maximum: 100 },
+  }, ["campusId", "editionId", "enrollmentId", "lessonId", "attendance"]),
+  "training.issueCertificate": objectSchema(optionalStringFields(["campusId", "editionId", "enrollmentId"]), ["campusId", "editionId", "enrollmentId"]),
+  "training.close": objectSchema(optionalStringFields(["campusId", "editionId"]), ["campusId", "editionId"]),
   "churchCalendar.list": objectSchema({ campusId: stringField, from: stringField, to: stringField }, ["campusId", "from", "to"]),
   "churchCalendar.groups": objectSchema({ campusId: stringField }, ["campusId"]),
   "churchCalendar.create": objectSchema({ ...calendarFields, requestId: stringField, occurrences: { type: "integer", minimum: 1, maximum: 16 } }, [...calendarRequired, "requestId", "occurrences"]),

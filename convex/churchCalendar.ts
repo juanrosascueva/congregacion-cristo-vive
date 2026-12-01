@@ -114,6 +114,7 @@ export const update = mutation({
   args: { ...activityArgs, ...fields },
   handler: async (ctx, args) => {
     const { activity } = await requireActivity(ctx, args);
+    if (activity.trainingLessonId) throw new ConvexError("Esta clase se gestiona en Formación.");
     if (activity.status === "canceled") throw new ConvexError("La actividad está cancelada.");
     const payload = editableFields(args);
     if (args.groupId) await requireGroup(ctx, args.campusId, args.groupId);
@@ -130,6 +131,7 @@ export const cancel = mutation({
   args: activityArgs,
   handler: async (ctx, args) => {
     const { activity } = await requireActivity(ctx, args);
+    if (activity.trainingLessonId) throw new ConvexError("Esta clase se gestiona en Formación.");
     if (activity.status === "canceled") return;
     if (await ctx.db.query("activityAttendance").withIndex("by_activity_person", (q) => q.eq("activityId", activity._id)).first()) {
       throw new ConvexError("No puedes cancelar una actividad que ya tiene asistencia.");
@@ -158,7 +160,7 @@ export const mark = mutation({
   handler: async (ctx, args) => {
     const { activity, organization, user } = await requireActivity(ctx, args);
     const person = await ctx.db.get(args.personId);
-    if (activity.status !== "planned" || !belongsToCampus(person, organization._id, args.campusId) || person.status !== "active") {
+    if (activity.trainingLessonId || activity.status !== "planned" || !belongsToCampus(person, organization._id, args.campusId) || person.status !== "active") {
       throw new ConvexError("La persona o la actividad no están disponibles.");
     }
     if (activity.groupId) {
