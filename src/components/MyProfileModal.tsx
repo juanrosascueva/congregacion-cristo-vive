@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import ResponsiveSheet from "./ResponsiveSheet";
 import ImageUploader from "./ImageUploader";
+import McpConnection from "./McpConnection";
 
 export default function MyProfileModal({ onClose }: { onClose: () => void }) {
   const { user, token } = useAuth();
@@ -11,7 +12,7 @@ export default function MyProfileModal({ onClose }: { onClose: () => void }) {
   const myScopes = useQuery(api.userScopes.myScopes, token ? { token } : "skip");
   const assignMe = useMutation(api.userScopes.assignMe);
   
-  const [view, setView] = useState<"main" | "personal" | "security" | "ministries">("main");
+  const [view, setView] = useState<"main" | "personal" | "security" | "ministries" | "mcp">("main");
   
   const [name, setName] = useState(user?.name || "");
   const [phone, setPhone] = useState(user?.phone || "");
@@ -133,7 +134,7 @@ export default function MyProfileModal({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <ResponsiveSheet title={view === "main" ? "Configuración" : view === "personal" ? "Información Personal" : view === "security" ? "Contraseña y Seguridad" : "Mis Ministerios"} onClose={view === "main" ? onClose : () => setView("main")} desktopMaxWidthClass="sm:max-w-md">
+    <ResponsiveSheet title={view === "main" ? "Configuración" : view === "personal" ? "Información Personal" : view === "security" ? "Contraseña y Seguridad" : view === "ministries" ? "Mis Ministerios" : "Conexión MCP"} onClose={view === "main" ? onClose : () => setView("main")} desktopMaxWidthClass="sm:max-w-md">
       <div className="flex flex-col h-full bg-[#F9FAFB] pb-8">
         
         {view === "main" && (
@@ -186,6 +187,11 @@ export default function MyProfileModal({ onClose }: { onClose: () => void }) {
                   icon={<svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0110 0v4" /></svg>}
                   title="Contraseña y Seguridad"
                   onClick={() => setView("security")}
+                />
+                <ListItem
+                  icon={<svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.34 1.88l.06.06-1.7 1.7-.06-.06a1.7 1.7 0 00-1.88-.34 1.7 1.7 0 00-1 1.55V20h-2.4v-.21a1.7 1.7 0 00-1-1.55 1.7 1.7 0 00-1.88.34l-.06.06-1.7-1.7.06-.06A1.7 1.7 0 008.52 15a1.7 1.7 0 00-1.55-1H6.8v-2.4h.17a1.7 1.7 0 001.55-1 1.7 1.7 0 00-.34-1.88l-.06-.06 1.7-1.7.06.06a1.7 1.7 0 001.88.34 1.7 1.7 0 001-1.55V5.6h2.4v.21a1.7 1.7 0 001 1.55 1.7 1.7 0 001.88-.34l.06-.06 1.7 1.7-.06.06A1.7 1.7 0 0019.4 10a1.7 1.7 0 001.55 1h.25v2.4h-.25a1.7 1.7 0 00-1.55 1.6z" /></svg>}
+                  title="Conectar por MCP"
+                  onClick={() => setView("mcp")}
                   isLast={true}
                 />
               </div>
@@ -411,6 +417,8 @@ export default function MyProfileModal({ onClose }: { onClose: () => void }) {
             )}
           </div>
         )}
+
+        {view === "mcp" && <McpConnection token={token} />}
 
       </div>
     </ResponsiveSheet>

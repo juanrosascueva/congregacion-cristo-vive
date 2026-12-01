@@ -88,7 +88,7 @@ export const login = mutation({
       .withIndex("by_userId", q => q.eq("userId", user._id))
       .collect();
     for (const s of oldSessions) {
-      await ctx.db.delete(s._id);
+      if (s.userAgent !== "FARO MCP") await ctx.db.delete(s._id);
     }
 
     const token = generateToken();
@@ -380,6 +380,65 @@ export const updateMe = mutation({
     }
 
     await ctx.db.patch(requester._id, patch);
+  },
+});
+
+export const createMcpToken = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const user = await getUserFromToken(ctx, args.token);
+    if (!user?.isActive) throw new Error("No autorizado");
+
+    const mcpToken = `mcp_${generateToken()}`;
+    const expires = new Date();
+    expires.setDate(expires.getDate() + SESSION_TTL_DAYS);
+    const createdAt = new Date().toISOString();
+    const sessionId = await ctx.db.insert("sessions", {
+      userId: user._id,
+      token: mcpToken,
+      expiresAt: expires.toISOString(),
+      userAgent: "FARO MCP",
+      createdAt,
+    });
+    await logAudit(ctx, {
+      token: args.token,
+      action: "mcp.credential_created",
+      entityType: "session",
+      entityId: String(sessionId),
+      details: "Se creó una credencial MCP con vencimiento a 30 días.",
+    });
+    return { sessionId, token: mcpToken, expiresAt: expires.toISOString() };
+  },
+});
+
+export const listMcpTokens = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const user = await getUserFromToken(ctx, args.token);
+    if (!user?.isActive) throw new Error("No autorizado");
+    return (await ctx.db.query("sessions").withIndex("by_userId", q => q.eq("userId", user._id)).collect())
+      .filter(session => session.userAgent === "FARO MCP" && new Date(session.expiresAt) > new Date())
+      .map(({ _id, createdAt, expiresAt }) => ({ _id, createdAt, expiresAt }));
+  },
+});
+
+export const revokeMcpToken = mutation({
+  args: { token: v.string(), sessionId: v.id("sessions") },
+  handler: async (ctx, args) => {
+    const user = await getUserFromToken(ctx, args.token);
+    if (!user?.isActive) throw new Error("No autorizado");
+    const session = await ctx.db.get(args.sessionId);
+    if (!session || session.userId !== user._id || session.userAgent !== "FARO MCP") {
+      throw new Error("Credencial MCP no encontrada");
+    }
+    await ctx.db.delete(session._id);
+    await logAudit(ctx, {
+      token: args.token,
+      action: "mcp.credential_revoked",
+      entityType: "session",
+      entityId: String(session._id),
+      details: "Se revocó una credencial MCP.",
+    });
   },
 });
 
