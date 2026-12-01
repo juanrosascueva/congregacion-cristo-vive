@@ -6,7 +6,7 @@ FARO envía enlaces de recuperación por correo usando la API de Resend. Configu
 - `FARO_EMAIL_FROM`: remitente verificado en Resend, por ejemplo `FARO <accesos@tu-dominio.com>`.
 - `FARO_PUBLIC_APP_URL`: origen público donde se abre FARO.
 
-Para desarrollo, usa `http://localhost:5173` como `FARO_PUBLIC_APP_URL`. En producción, usa `https://faro-app-opal.vercel.app`. Define la clave de Resend de forma interactiva para evitar incluirla en el historial del shell:
+Para desarrollo, usa `http://localhost:5173` como `FARO_PUBLIC_APP_URL`. En producción, usa `https://congregacion-cristo-vive.vercel.app`. Define la clave de Resend de forma interactiva para evitar incluirla en el historial del shell:
 
 ```powershell
 npx convex env set RESEND_API_KEY --deployment kindred-dodo-201

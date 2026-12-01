@@ -97,7 +97,7 @@ async function callModel(apiKey: string, model: string, prompt: string): Promise
       headers: {
         "Authorization": `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://farov3-asistencia.vercel.app",
+        "HTTP-Referer": "https://congregacion-cristo-vive.vercel.app",
         "X-Title": "Cristo Vive - Asistente Pastoral",
       },
       body: JSON.stringify({
@@ -1273,7 +1273,7 @@ async function callModelRaw(apiKey: string, model: string, messages: { role: str
       headers: {
         "Authorization": `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://farov3-asistencia.vercel.app",
+        "HTTP-Referer": "https://congregacion-cristo-vive.vercel.app",
         "X-Title": "Cristo Vive - Asistente Pastoral",
       },
       body: JSON.stringify({
