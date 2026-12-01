@@ -39,8 +39,7 @@ await run("teens:migratePeopleEnrollments");
 const beforeRerun = await client.query(api.people.getByTeen, { token, teenId: teen._id });
 await run("teens:migratePeopleEnrollments");
 const afterRerun = await client.query(api.people.getByTeen, { token, teenId: teen._id });
-assert.equal(afterRerun.person._id, beforeRerun.person._id);
-assert.deepEqual(afterRerun.enrollments.map((entry) => entry._id), beforeRerun.enrollments.map((entry) => entry._id));
+assert.deepEqual(afterRerun, beforeRerun);
 assert.deepEqual(await client.query(api.attendance.getByTeen, { token, teenId: teen._id }), oldMarks);
 
 const context = { token, campusId };

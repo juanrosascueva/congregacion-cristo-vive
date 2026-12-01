@@ -942,7 +942,23 @@ export const migratePeopleEnrollments = internalMutation({
   handler: async (ctx, args) => {
     const batch = await ctx.db.query("teens").paginate({ cursor: args.cursor ?? null, numItems: 50 });
     for (const teen of batch.page) {
-      await syncPersonEnrollment(ctx, teen._id, teen, teen.personId);
+      const saved = teen.personId ? await ctx.db.get(teen.personId) : null;
+      const enrollment = await ctx.db.query("ministryEnrollments").withIndex("by_teenId", (q) =>
+        q.eq("teenId", teen._id)
+      ).first();
+      if (!saved || !enrollment) {
+        await syncPersonEnrollment(ctx, teen._id, teen, saved?._id);
+        continue;
+      }
+      const campus = teen.campusId ? await ctx.db.get(teen.campusId) : null;
+      const patch = {
+        campusId: campus?._id, organizationId: campus?.organizationId,
+        directoryName: directoryName(saved.firstName, saved.lastName),
+      };
+      if (saved.campusId !== patch.campusId || saved.organizationId !== patch.organizationId ||
+          saved.directoryName !== patch.directoryName) {
+        await ctx.db.patch(saved._id, patch);
+      }
     }
     return { processed: batch.page.length, done: batch.isDone, cursor: batch.continueCursor };
   },
