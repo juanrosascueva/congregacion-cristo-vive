@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "check:mcp": "node scripts/check-mcp-registry.mjs",
+    "check:password-reset": "node --experimental-strip-types scripts/check-password-reset.mjs",
     "check:design": "node scripts/check-design.mjs",
     "preview": "vite preview"
   },

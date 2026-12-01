@@ -22,6 +22,18 @@ import Administracion from "./components/Administracion";
 const DARK_KEY = "cristovive_dark_mode";
 
 function AppContent() {
+  const [passwordResetToken, setPasswordResetToken] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#reset-password?")) {
+      setPasswordResetToken(null);
+      return;
+    }
+    const token = new URLSearchParams(hash.slice("#reset-password?".length)).get("token");
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setPasswordResetToken(token ?? "");
+  }, []);
+
   const publicRegistrationToken = new URLSearchParams(window.location.search).get("t");
   const shortRegistrationCode = window.location.pathname.match(/^\/r\/([a-zA-Z0-9]+)$/)?.[1] || "";
   const isPublicRegistration = window.location.pathname === "/registro-adolescente" || Boolean(shortRegistrationCode);
@@ -31,6 +43,10 @@ function AppContent() {
   }
 
   const { user, loading: authLoading } = useAuth();
+
+  if (passwordResetToken !== null && passwordResetToken !== undefined) {
+    return <LoginPage initialResetToken={passwordResetToken} onRecoveryComplete={() => setPasswordResetToken(null)} />;
+  }
 
   if (authLoading) {
     return (

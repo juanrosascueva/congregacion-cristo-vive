@@ -60,8 +60,8 @@ export function AuthInput({ id, label, error, type = "text", ...props }: AuthInp
 
 export function PasswordInput(props: Omit<AuthInputProps, "type">) {
   const [visible, setVisible] = useState(false);
-  const { id, label, error, ...inputProps } = props;
-  const describedBy = error ? `${id}-error` : undefined;
+  const { id, label, error, "aria-describedby": customDescribedBy, ...inputProps } = props;
+  const describedBy = [customDescribedBy, error ? `${id}-error` : undefined].filter(Boolean).join(" ") || undefined;
   return (
     <div className={`auth-field auth-field--password${error ? " auth-field--error" : ""}`}>
       <label className="auth-sr-only" htmlFor={id}>{label}</label>

@@ -34,6 +34,8 @@ import type * as mcp from "../mcp.js";
 import type * as mcpTools from "../mcpTools.js";
 import type * as migration from "../migration.js";
 import type * as ministry from "../ministry.js";
+import type * as passwordReset from "../passwordReset.js";
+import type * as passwordResetCrypto from "../passwordResetCrypto.js";
 import type * as pastoralCases from "../pastoralCases.js";
 import type * as pastoralPlans from "../pastoralPlans.js";
 import type * as pastoralTasks from "../pastoralTasks.js";
@@ -78,6 +80,8 @@ declare const fullApi: ApiFromModules<{
   mcpTools: typeof mcpTools;
   migration: typeof migration;
   ministry: typeof ministry;
+  passwordReset: typeof passwordReset;
+  passwordResetCrypto: typeof passwordResetCrypto;
   pastoralCases: typeof pastoralCases;
   pastoralPlans: typeof pastoralPlans;
   pastoralTasks: typeof pastoralTasks;

@@ -96,6 +96,7 @@
 
 .auth-text-button { min-height: 44px; justify-self: center; margin: -4px 0 -3px; padding: 0 10px; color: var(--auth-primary); font-size: 13px; font-weight: 500; }
 .auth-text-button:hover { color: var(--auth-primary-dark); text-decoration: underline; text-underline-offset: 3px; }
+.auth-form-hint { margin: -4px 4px -10px; color: var(--auth-muted); font-size: 12px; line-height: 18px; }
 
 .auth-button { width: 100%; min-height: 50px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 999px; padding: 0 22px; font-size: 15px; line-height: 20px; font-weight: 600; transition: transform 140ms ease-out, box-shadow 180ms ease-out, background-color 180ms ease-out; }
 .auth-button:active:not(:disabled) { transform: scale(.98); }

@@ -30,6 +30,16 @@ export default defineSchema({
     .index("by_token", ["token"])
     .index("by_userId", ["userId"]),
 
+  passwordResetTokens: defineTable({
+    userId: v.id("users"),
+    email: v.string(),
+    tokenHash: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_tokenHash", ["tokenHash"]),
+
   campus: defineTable({
     name: v.string(),
     address: v.optional(v.string()),
