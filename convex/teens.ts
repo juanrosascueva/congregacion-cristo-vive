@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { getEffectiveAccess, filterTeensByScope, requireAccess, canAccessTeen } from "./authz";
 import { logAudit } from "./auditLog";
 import { reassignOpenTasksForTeen, resolveEffectiveLeader } from "./leaderAssignment";
+import { directoryName } from "./churchAccess";
 
 const teenStatus = v.union(
   v.literal("activo"),
@@ -188,7 +189,11 @@ async function syncFamilyRecords(ctx: any, teenId: any, payload: any, userId?: a
 
 async function syncPersonEnrollment(ctx: any, teenId: any, payload: any, existingPersonId?: any) {
   const now = new Date().toISOString();
+  const campus = payload.campusId ? await ctx.db.get(payload.campusId) : null;
   const personPatch = {
+    organizationId: campus?.organizationId,
+    campusId: campus?._id,
+    directoryName: directoryName(payload.nombre, payload.apellido),
     firstName: payload.nombre,
     lastName: payload.apellido,
     birthDate: payload.nacimiento || undefined,
@@ -207,11 +212,11 @@ async function syncPersonEnrollment(ctx: any, teenId: any, payload: any, existin
     await ctx.db.patch(teenId, { personId });
   }
 
-  const existingEnrollment = await ctx.db
+  const enrollments = await ctx.db
     .query("ministryEnrollments")
     .withIndex("by_teenId", (q: any) => q.eq("teenId", teenId))
-    .filter((q: any) => q.eq(q.field("status"), "active"))
-    .first();
+    .collect();
+  const existingEnrollment = enrollments.find((row: { status: string }) => row.status === "active") ?? enrollments.at(-1);
   const enrollmentPatch = {
     personId,
     teenId,
@@ -220,7 +225,9 @@ async function syncPersonEnrollment(ctx: any, teenId: any, payload: any, existin
     ministryId: payload.ministryId,
     groupId: payload.groupId,
     role: "participant" as const,
-    status: isArchivedTeen(payload) ? "archived" as const : "active" as const,
+    status: payload.estado === "egresado" ? "graduated" as const :
+      payload.estado === "trasladado" ? "transferred" as const :
+      isArchivedTeen(payload) ? "archived" as const : "active" as const,
     startedAt: payload.fechaIngreso,
     updatedAt: now,
   };
@@ -930,15 +937,14 @@ export const migrateFamilyRecords = mutation({
   },
 });
 
-export const migratePeopleEnrollments = mutation({
-  handler: async (ctx) => {
-    const teens = await ctx.db.query("teens").collect();
-    let migrated = 0;
-    for (const teen of teens) {
+export const migratePeopleEnrollments = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const batch = await ctx.db.query("teens").paginate({ cursor: args.cursor ?? null, numItems: 50 });
+    for (const teen of batch.page) {
       await syncPersonEnrollment(ctx, teen._id, teen, teen.personId);
-      migrated++;
     }
-    return { migrated };
+    return { processed: batch.page.length, done: batch.isDone, cursor: batch.continueCursor };
   },
 });
 

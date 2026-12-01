@@ -15,7 +15,20 @@ const intentionallyExcluded = new Set([
   "users.migrateEmailsToLowerCase", "users.createMcpToken", "users.listMcpTokens", "users.revokeMcpToken",
   "teens.getPublicRegistrationLink", "teens.listPublicRegistrationCampuses", "teens.listPublicRegistrationMinistries",
   "teens.listPublicRegistrationGroups", "teens.submitPublicRegistration",
+  "passwordReset.requestPasswordReset", "passwordReset.completePasswordReset",
+  "visitorRegistration.form", "visitorRegistration.submit", "visitorRegistration.issue", "visitorRegistration.links",
+  "visitorRegistration.revoke", "visitorRegistration.pending", "visitorRegistration.review",
 ]);
+function takesToken(args, source, visited = new Set()) {
+  if (/token\s*:\s*v\.(?:optional\(\s*v\.)?string/.test(args)) return true;
+  for (const [, name] of args.matchAll(/(?:\.\.\.|^\s*)(\w+)/g)) {
+    if (visited.has(name)) continue;
+    visited.add(name);
+    const declaration = source.match(new RegExp(`^const ${name} = (\\{[^}]*\\});`, "m"))?.[1];
+    if (declaration && takesToken(declaration, source, visited)) return true;
+  }
+  return false;
+}
 assert(entries.length > 80, `Expected broad MCP coverage, found ${entries.length} tools`);
 assert.equal(paths.size, entries.length, "MCP tool paths must be unique");
 
@@ -27,7 +40,7 @@ for (const [, path, kind] of entries) {
   const start = source.indexOf(`export const ${operation} =`);
   const next = source.indexOf("\nexport const ", start + 1);
   const body = source.slice(start, next < 0 ? source.length : next);
-  const hasTokenArg = /token\s*:\s*v\.(?:optional\(\s*v\.)?string/.test(body);
+  const hasTokenArg = takesToken(body.match(/args:\s*(\{[\s\S]*?\}\s*,|\w+\s*,)/)?.[1] ?? body, source);
   assert.equal(tokenAware.has(path), hasTokenArg, `${path} token schema classification is stale`);
   assert(hasTokenArg || gated.has(path), `${path} without a token argument must be admin-gated`);
 }

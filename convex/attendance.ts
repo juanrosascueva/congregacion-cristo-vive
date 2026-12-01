@@ -242,21 +242,32 @@ export const qrCheckIn = mutation({
 });
 
 export const getByDate = query({
-  args: { date: v.string(), sessionId: v.optional(v.id("meetingSessions")) },
+  args: { token: v.string(), date: v.string(), sessionId: v.optional(v.id("meetingSessions")) },
   handler: async (ctx, args) => {
+    const access = await requireAccess(ctx, args.token, "helper");
     if (args.sessionId) {
-      return await ctx.db
-        .query("attendance")
-        .withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId))
-        .collect();
+      const session = await ctx.db.get(args.sessionId);
+      if (!session || session.date !== args.date || !canAccessScope(access, session)) return [];
     }
-    return await ctx.db.query("attendance").withIndex("by_date", (q) => q.eq("date", args.date)).collect();
+    const records = args.sessionId
+      ? await ctx.db
+        .query("attendance")
+        .withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId)).collect()
+      : await ctx.db.query("attendance").withIndex("by_date", (q) => q.eq("date", args.date)).collect();
+    const visible = await Promise.all(records.map(async (record) => {
+      const teen = await ctx.db.get(record.teenId);
+      return teen && canAccessTeen(access, teen);
+    }));
+    return records.filter((_, index) => visible[index]);
   },
 });
 
 export const getByTeen = query({
-  args: { teenId: v.id("teens") },
+  args: { token: v.string(), teenId: v.id("teens") },
   handler: async (ctx, args) => {
+    const access = await requireAccess(ctx, args.token, "helper");
+    const teen = await ctx.db.get(args.teenId);
+    if (!teen || !canAccessTeen(access, teen)) return [];
     return await ctx.db.query("attendance").withIndex("by_teenId", (q) => q.eq("teenId", args.teenId)).collect();
   },
 });

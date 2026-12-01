@@ -1,6 +1,32 @@
-import { mutation } from "./_generated/server";
+import { v } from "convex/values";
+import { internalMutation } from "./_generated/server";
+import { CHURCH_SLUG } from "./churchAccess";
 
-export const assignLegacyTeens = mutation({
+export const configureChurch = internalMutation({
+  args: { pilotCampusId: v.id("campus"), enablePilot: v.boolean() },
+  handler: async (ctx, args) => {
+    const pilot = await ctx.db.get(args.pilotCampusId);
+    if (!pilot) throw new Error("Sede piloto no encontrada.");
+    const existing = await ctx.db.query("organizations")
+      .withIndex("by_slug", (q) => q.eq("slug", CHURCH_SLUG)).unique();
+    const organizationId = existing?._id ?? await ctx.db.insert("organizations", {
+      slug: CHURCH_SLUG,
+      name: "Congregación Cristo Vive",
+      createdAt: new Date().toISOString(),
+    });
+    const campuses = await ctx.db.query("campus").collect();
+    for (const campus of campuses) {
+      if (!campus.organizationId) await ctx.db.patch(campus._id, { organizationId });
+    }
+    if (pilot.organizationId && pilot.organizationId !== organizationId) {
+      throw new Error("La sede pertenece a otra organización.");
+    }
+    await ctx.db.patch(organizationId, { pilotCampusId: args.enablePilot ? pilot._id : undefined });
+    return { organizationId, pilotEnabled: args.enablePilot, campusCount: campuses.length };
+  },
+});
+
+export const assignLegacyTeens = internalMutation({
   handler: async (ctx) => {
     const teens = await ctx.db.query("teens").collect();
     const unassigned = teens.filter(t => !t.campusId);

@@ -18,6 +18,9 @@ import AuditPanel from "./components/AuditPanel";
 import PublicTeenRegistration from "./components/PublicTeenRegistration";
 import Seguimiento from "./components/Seguimiento";
 import Administracion from "./components/Administracion";
+import ChurchDirectory from "./components/ChurchDirectory";
+import VisitorRegistration from "./components/VisitorRegistration";
+import ChurchCalendar from "./components/ChurchCalendar";
 
 const DARK_KEY = "cristovive_dark_mode";
 
@@ -37,6 +40,11 @@ function AppContent() {
   const publicRegistrationToken = new URLSearchParams(window.location.search).get("t");
   const shortRegistrationCode = window.location.pathname.match(/^\/r\/([a-zA-Z0-9]+)$/)?.[1] || "";
   const isPublicRegistration = window.location.pathname === "/registro-adolescente" || Boolean(shortRegistrationCode);
+
+  if (window.location.pathname === "/visita") {
+    const secret = new URLSearchParams(window.location.hash.slice(1)).get("clave") || "";
+    return <VisitorRegistration secret={secret} />;
+  }
 
   if (isPublicRegistration) {
     return <PublicTeenRegistration publicToken={publicRegistrationToken || ""} shortCode={shortRegistrationCode} />;
@@ -78,6 +86,7 @@ function AuthenticatedApp() {
 
   const { token } = useAuth();
   const { scope } = useScope();
+  const pilot = useQuery(api.people.pilot, token ? { token } : "skip");
   const allTeens = useQuery(api.teens.list, token ? { token } : {});
   
   const teens = useMemo(() => {
@@ -108,7 +117,7 @@ function AuthenticatedApp() {
   }
 
   const profileTeen = currentProfileId
-    ? teens.find((t) => t._id === currentProfileId)
+    ? (currentRoute === "personas" ? allTeens : teens)?.find((t) => t._id === currentProfileId)
     : null;
 
   const renderView = () => {
@@ -128,6 +137,12 @@ function AuthenticatedApp() {
       );
     }
     switch (currentRoute) {
+      case "personas":
+        return pilot && token ? <ChurchDirectory {...pilot} token={token} onOpenTeen={(id) => navigate("personas", id)} /> :
+          <p className="p-4 text-sm">El directorio no está habilitado para tu cuenta.</p>;
+      case "calendario":
+        return pilot && token ? <ChurchCalendar {...pilot} token={token} onOpenAttendance={() => navigate("asistencia")} /> :
+          <p className="p-4 text-sm">El calendario no está habilitado para tu cuenta.</p>;
       case "dashboard":
         return (
           <Dashboard
@@ -174,7 +189,7 @@ function AuthenticatedApp() {
   };
 
   return (
-    <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark}>
+    <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark} showChurchDirectory={Boolean(pilot)}>
       {renderView()}
     </Layout>
   );

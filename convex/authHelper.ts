@@ -60,7 +60,7 @@ export async function getUserFromToken(
   const session = await getSession(ctx, token);
   if (!session) return null;
   const user = await ctx.db.get(session.userId);
-  return user ?? null;
+  return user?.isActive ? user : null;
 }
 
 export async function cleanExpiredSession(

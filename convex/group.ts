@@ -98,6 +98,11 @@ export const remove = mutation({
     }
     const group = await ctx.db.get(args.id);
     if (!group) throw new Error("Grupo no encontrado.");
+    const [calendarActivity, churchParticipant] = await Promise.all([
+      ctx.db.query("churchActivities").withIndex("by_group", (q) => q.eq("groupId", args.id)).first(),
+      ctx.db.query("cellParticipants").withIndex("by_group_person", (q) => q.eq("groupId", args.id)).first(),
+    ]);
+    if (calendarActivity || churchParticipant) throw new Error("El grupo tiene historial de calendario o de participantes.");
     const [teens, scopes, enrollments, sessions, links, history, transitions] = await Promise.all([
       ctx.db.query("teens").withIndex("by_groupId", q => q.eq("groupId", args.id)).collect(),
       ctx.db.query("userScopes").withIndex("by_groupId", q => q.eq("groupId", args.id)).collect(),

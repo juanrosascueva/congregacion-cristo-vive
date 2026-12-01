@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getUserFromToken } from "./authHelper";
+import { CHURCH_SLUG } from "./churchAccess";
 
 export const list = query({
   args: { token: v.string() },
@@ -35,7 +36,10 @@ export const create = mutation({
     if (!name) throw new Error("El nombre de la sede es obligatorio.");
     const duplicate = (await ctx.db.query("campus").collect()).some(c => c.name.toLowerCase() === name.toLowerCase());
     if (duplicate) throw new Error("Ya existe una sede con ese nombre.");
+    const organization = await ctx.db.query("organizations")
+      .withIndex("by_slug", (q) => q.eq("slug", CHURCH_SLUG)).unique();
     const id = await ctx.db.insert("campus", {
+      organizationId: organization?._id,
       name,
       address: args.address?.trim() || undefined,
       createdAt: new Date().toISOString(),
@@ -82,6 +86,21 @@ export const remove = mutation({
       .query("ministry")
       .withIndex("by_campusId", q => q.eq("campusId", args.id))
       .collect();
+    const campus = await ctx.db.get(args.id);
+    if (!campus) throw new Error("Sede no encontrada.");
+    const organization = campus.organizationId ? await ctx.db.get(campus.organizationId) : null;
+    if (organization?.pilotCampusId === args.id) throw new Error("La sede está asignada al piloto.");
+    if (organization && await ctx.db.query("people")
+      .withIndex("by_directory", q => q.eq("organizationId", organization._id).eq("campusId", args.id)).first()) {
+      throw new Error("La sede tiene fichas en el directorio.");
+    }
+    if (organization && await ctx.db.query("churchActivities")
+      .withIndex("by_campus_date", q => q.eq("organizationId", organization._id).eq("campusId", args.id)).first()) {
+      throw new Error("La sede tiene actividades en el calendario.");
+    }
+    if (await ctx.db.query("visitorLinks").withIndex("by_campus", q => q.eq("campusId", args.id)).first()) {
+      throw new Error("La sede tiene historial de enlaces para visitantes.");
+    }
     const [teens, scopes, enrollments, sessions, links] = await Promise.all([
       ctx.db.query("teens").withIndex("by_campusId", q => q.eq("campusId", args.id)).collect(),
       ctx.db.query("userScopes").withIndex("by_campusId", q => q.eq("campusId", args.id)).collect(),

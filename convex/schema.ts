@@ -40,7 +40,15 @@ export default defineSchema({
     .index("by_email", ["email"])
     .index("by_tokenHash", ["tokenHash"]),
 
+  organizations: defineTable({
+    slug: v.string(),
+    name: v.string(),
+    pilotCampusId: v.optional(v.id("campus")),
+    createdAt: v.string(),
+  }).index("by_slug", ["slug"]),
+
   campus: defineTable({
+    organizationId: v.optional(v.id("organizations")),
     name: v.string(),
     address: v.optional(v.string()),
     createdAt: v.string(),
@@ -182,6 +190,15 @@ export default defineSchema({
     .index("by_fechaIngreso", ["fechaIngreso"]),
 
   people: defineTable({
+    organizationId: v.optional(v.id("organizations")),
+    campusId: v.optional(v.id("campus")),
+    directoryName: v.optional(v.string()),
+    email: v.optional(v.string()),
+    firstVisit: v.optional(v.string()),
+    integrationStage: v.optional(v.union(v.literal("visit"), v.literal("contacted"), v.literal("connected"), v.literal("member"))),
+    responsibleUserId: v.optional(v.id("users")),
+    nextAction: v.optional(v.string()),
+    nextActionDate: v.optional(v.string()),
     firstName: v.string(),
     lastName: v.string(),
     birthDate: v.optional(v.string()),
@@ -194,7 +211,85 @@ export default defineSchema({
     updatedAt: v.string(),
   })
     .index("by_name", ["firstName", "lastName"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_directory", ["organizationId", "campusId", "status"])
+    .index("by_directory_name", ["organizationId", "campusId", "directoryName"])
+    .searchIndex("search_directory", { searchField: "directoryName", filterFields: ["organizationId", "campusId", "status"] }),
+
+  familyRelationships: defineTable({
+    personId: v.id("people"),
+    relativeId: v.id("people"),
+    relationship: v.union(v.literal("partner"), v.literal("parent"), v.literal("child"), v.literal("sibling"), v.literal("guardian"), v.literal("dependent"), v.literal("other")),
+    createdAt: v.string(),
+  }).index("by_person", ["personId"]).index("by_pair", ["personId", "relativeId"]),
+
+  personConsents: defineTable({
+    personId: v.id("people"),
+    purpose: v.union(v.literal("contact"), v.literal("email"), v.literal("whatsapp"), v.literal("photo")),
+    granted: v.boolean(),
+    policyVersion: v.string(),
+    recordedBy: v.optional(v.id("users")),
+    recordedAt: v.string(),
+  }).index("by_person", ["personId"]),
+
+  visitorLinks: defineTable({
+    organizationId: v.id("organizations"),
+    campusId: v.id("campus"),
+    secretHash: v.string(),
+    expiresAt: v.number(),
+    enabled: v.boolean(),
+    submissions: v.number(),
+  }).index("by_hash", ["secretHash"]).index("by_campus", ["campusId"]),
+
+  visitorIntake: defineTable({
+    organizationId: v.id("organizations"),
+    campusId: v.id("campus"),
+    linkId: v.id("visitorLinks"),
+    requestId: v.string(),
+    firstName: v.string(),
+    lastName: v.string(),
+    phone: v.string(),
+    policyVersion: v.string(),
+    status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("discarded")),
+    personId: v.optional(v.id("people")),
+    submittedAt: v.string(),
+    expiresAt: v.number(),
+  }).index("by_campus_status", ["campusId", "status"])
+    .index("by_link_request", ["linkId", "requestId"]),
+
+  churchActivities: defineTable({
+    organizationId: v.id("organizations"),
+    campusId: v.id("campus"),
+    groupId: v.optional(v.id("group")),
+    date: v.string(),
+    startTime: v.string(),
+    endTime: v.string(),
+    title: v.string(),
+    type: v.union(v.literal("service"), v.literal("cell"), v.literal("class"), v.literal("rehearsal"), v.literal("event")),
+    place: v.optional(v.string()),
+    seriesKey: v.string(),
+    status: v.union(v.literal("planned"), v.literal("canceled")),
+    createdBy: v.id("users"),
+    createdAt: v.string(),
+  }).index("by_campus_date", ["organizationId", "campusId", "date"])
+    .index("by_series", ["organizationId", "campusId", "seriesKey"])
+    .index("by_group", ["groupId"]),
+
+  activityAttendance: defineTable({
+    activityId: v.id("churchActivities"),
+    personId: v.id("people"),
+    status: v.union(v.literal("present"), v.literal("absent"), v.literal("excused")),
+    recordedBy: v.id("users"),
+    updatedAt: v.string(),
+  }).index("by_activity_person", ["activityId", "personId"]),
+
+  cellParticipants: defineTable({
+    groupId: v.id("group"),
+    personId: v.id("people"),
+    joinedAt: v.string(),
+    endedAt: v.optional(v.string()),
+  }).index("by_group_person", ["groupId", "personId"])
+    .index("by_person", ["personId"]),
 
   ministryEnrollments: defineTable({
     personId: v.id("people"),
@@ -317,6 +412,7 @@ export default defineSchema({
     createdAt: v.string(),
   })
     .index("by_date", ["date"])
+    .index("by_campus_date", ["campusId", "date"])
     .index("by_groupId", ["groupId"])
     .index("by_checkInToken", ["checkInToken"])
     .index("by_date_type", ["date", "type"]),

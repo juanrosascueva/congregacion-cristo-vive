@@ -238,7 +238,7 @@ function parseBoolean(value: string | undefined): boolean | undefined {
   return undefined;
 }
 
-function parseDelimited(input: string): string[][] {
+export function parseDelimited(input: string): string[][] {
   const rows: string[][] = [];
   let current = "";
   let row: string[] = [];
@@ -270,6 +270,7 @@ function parseDelimited(input: string): string[][] {
     }
     current += char;
   }
+  if (inQuotes) throw new Error("El CSV contiene un campo con comillas sin cerrar.");
   if (current.length > 0 || row.length > 0) {
     row.push(current);
     rows.push(row);

@@ -16,6 +16,8 @@ import type * as authHelper from "../authHelper.js";
 import type * as authz from "../authz.js";
 import type * as campus from "../campus.js";
 import type * as chat from "../chat.js";
+import type * as churchAccess from "../churchAccess.js";
+import type * as churchCalendar from "../churchCalendar.js";
 import type * as contactLogs from "../contactLogs.js";
 import type * as contacts from "../contacts.js";
 import type * as crisis from "../crisis.js";
@@ -46,6 +48,7 @@ import type * as teens from "../teens.js";
 import type * as transitions from "../transitions.js";
 import type * as userScopes from "../userScopes.js";
 import type * as users from "../users.js";
+import type * as visitorRegistration from "../visitorRegistration.js";
 
 import type {
   ApiFromModules,
@@ -62,6 +65,8 @@ declare const fullApi: ApiFromModules<{
   authz: typeof authz;
   campus: typeof campus;
   chat: typeof chat;
+  churchAccess: typeof churchAccess;
+  churchCalendar: typeof churchCalendar;
   contactLogs: typeof contactLogs;
   contacts: typeof contacts;
   crisis: typeof crisis;
@@ -92,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   transitions: typeof transitions;
   userScopes: typeof userScopes;
   users: typeof users;
+  visitorRegistration: typeof visitorRegistration;
 }>;
 
 /**

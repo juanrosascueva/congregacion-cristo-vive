@@ -15,6 +15,8 @@ const ROUTES = [
   { id: "dashboard", label: "Mi ministerio", icon: "home", section: "operacion" },
   { id: "asistencia", label: "Asistencia", icon: "check", section: "operacion" },
   { id: "jovenes", label: "Adolescentes", icon: "users", section: "operacion" },
+  { id: "personas", label: "Personas y familias", icon: "users", section: "operacion" },
+  { id: "calendario", label: "Calendario", icon: "check", section: "operacion" },
   { id: "seguimiento", label: "Seguimiento", icon: "clipboard", section: "operacion" },
   { id: "reportes", label: "Analítica", icon: "chart", perms: ["canViewReports"], section: "analitica" },
   { id: "administracion", label: "Administración", icon: "settings", perms: ["canManageSettings", "canManageUsers"], section: "administracion" },
@@ -26,6 +28,7 @@ interface LayoutProps {
   children: React.ReactNode;
   dark?: boolean;
   setDark?: (v: boolean) => void;
+  showChurchDirectory?: boolean;
 }
 
 export default function Layout({
@@ -34,6 +37,7 @@ export default function Layout({
   children,
   dark,
   setDark,
+  showChurchDirectory,
 }: LayoutProps) {
   const [chatOpen, setChatOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -41,7 +45,11 @@ export default function Layout({
   const { logout } = auth;
   const { scope, scopeLabel } = useScope();
   
-  const visibleRoutes = ROUTES.filter((route) => !route.perms || route.perms.some((permission) => (auth as any)[permission]));
+  const visibleRoutes = ROUTES.filter((route) =>
+    (!["personas", "calendario"].includes(route.id) || showChurchDirectory) &&
+    (!route.perms || route.perms.some((permission) => (auth as any)[permission])));
+  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "reportes", "administracion"].includes(route.id));
+  const extraRouteActive = extraRoutes.some((route) => route.id === currentRoute);
 
   const displaySubtitle = scope.campusId ? scopeLabel : "Ministerio de Adolescentes";
 
@@ -147,14 +155,14 @@ export default function Layout({
         <button
           onClick={() => setMoreOpen(true)}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 pressable ${
-            ["campana", "ia", "reportes", "administracion", "ajustes", "accesos", "auditoria"].includes(currentRoute)
+            extraRouteActive || ["campana", "ia", "ajustes", "accesos", "auditoria"].includes(currentRoute)
               ? "tab-active text-primary-700 font-semibold"
               : "text-ink/45"
           }`}
         >
           <Icon name="menu" cls="w-5 h-5" />
           <span className="text-micro font-medium">Más</span>
-          <span className={`tab-dot w-1 h-1 rounded-full bg-primary-600 transition ${["campana", "ia", "reportes", "administracion", "ajustes", "accesos", "auditoria"].includes(currentRoute) ? "opacity-100 scale-100" : "opacity-0 scale-0"}`} />
+          <span className={`tab-dot w-1 h-1 rounded-full bg-primary-600 transition ${extraRouteActive ? "opacity-100 scale-100" : "opacity-0 scale-0"}`} />
         </button>
       </nav>
 
@@ -170,7 +178,7 @@ export default function Layout({
               Herramientas y Ajustes
             </p>
             <nav className="flex flex-col gap-1">
-              {visibleRoutes.filter(r => ["reportes", "administracion"].includes(r.id)).map((r) => (
+              {extraRoutes.map((r) => (
                 <button
                   key={r.id}
                   onClick={() => {
