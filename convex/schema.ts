@@ -260,6 +260,7 @@ export default defineSchema({
     .index("by_link_request", ["linkId", "requestId"]),
 
   churchActivities: defineTable({
+    servicePlan: v.optional(v.string()),
     organizationId: v.id("organizations"),
     campusId: v.id("campus"),
     groupId: v.optional(v.id("group")),
@@ -277,6 +278,14 @@ export default defineSchema({
   }).index("by_campus_date", ["organizationId", "campusId", "date"])
     .index("by_series", ["organizationId", "campusId", "seriesKey"])
     .index("by_group", ["groupId"]),
+
+  serviceShifts: defineTable({
+    activityId: v.id("churchActivities"),
+    userId: v.id("users"),
+    team: v.string(),
+    duty: v.string(),
+    state: v.union(v.literal("pending"), v.literal("confirmed"), v.literal("declined"), v.literal("canceled")),
+  }).index("by_activity", ["activityId"]).index("by_user", ["userId"]),
 
   activityAttendance: defineTable({
     activityId: v.id("churchActivities"),

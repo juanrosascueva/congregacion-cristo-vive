@@ -118,6 +118,12 @@ export const update = mutation({
     if (activity.status === "canceled") throw new ConvexError("La actividad está cancelada.");
     const payload = editableFields(args);
     if (args.groupId) await requireGroup(ctx, args.campusId, args.groupId);
+    if (activity.date !== args.date || activity.startTime !== args.startTime || activity.endTime !== args.endTime ||
+        activity.type !== args.type || activity.groupId !== args.groupId) {
+      const activeShift = await ctx.db.query("serviceShifts").withIndex("by_activity", q => q.eq("activityId", activity._id))
+        .filter(q => q.or(q.eq(q.field("state"), "pending"), q.eq(q.field("state"), "confirmed"))).first();
+      if (activeShift) throw new ConvexError("Cancela los turnos activos antes de cambiar el horario, grupo o tipo.");
+    }
     if ((activity.date !== args.date || activity.groupId !== args.groupId) && await ctx.db.query("activityAttendance")
       .withIndex("by_activity_person", (q) => q.eq("activityId", activity._id)).first()) {
       throw new ConvexError("La actividad ya tiene asistencia. Conserva su fecha y grupo.");

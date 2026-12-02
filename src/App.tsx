@@ -22,6 +22,7 @@ import ChurchDirectory from "./components/ChurchDirectory";
 import VisitorRegistration from "./components/VisitorRegistration";
 import ChurchCalendar from "./components/ChurchCalendar";
 import ChurchTraining, { MyTraining } from "./components/ChurchTraining";
+import { MyServiceShifts } from "./components/ServiceShifts";
 
 const DARK_KEY = "cristovive_dark_mode";
 
@@ -79,6 +80,7 @@ function AppContent() {
         <button className="game-pill game-pill--outline" onClick={() => void logout()}>Cerrar sesión</button>
       </header>
       <MyTraining token={token} />
+      <MyServiceShifts token={token} />
     </main>;
   }
 
@@ -205,6 +207,7 @@ function AuthenticatedApp() {
 
   return (
     <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark} showChurchDirectory={Boolean(pilot)} showTraining={Boolean(training)}>
+      {currentRoute === "dashboard" && token && <MyServiceShifts token={token} />}
       {renderView()}
     </Layout>
   );

@@ -4,6 +4,7 @@ import { ConvexError } from "convex/values";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import ResponsiveSheet from "./ResponsiveSheet";
+import { ServicePlanner } from "./ServiceShifts";
 
 type CampusContext = { campusId: Id<"campus">; token: string };
 type Activity = Doc<"churchActivities">;
@@ -27,6 +28,7 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [form, setForm] = useState<Activity | "new">();
   const [roster, setRoster] = useState<Activity>();
+  const [service, setService] = useState<Activity>();
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   const [year, oneBasedMonth] = month.split("-").map(Number);
   const from = `${month}-01`;
@@ -53,6 +55,7 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
           <div><p className="font-semibold">{title}</p><p className="text-sm text-ink/70">{date}{event ? ` · ${event.startTime}–${event.endTime}` : ""} · {type}{event?.place ? ` · ${event.place}` : ""}{status === "canceled" ? " · Cancelada" : status === "completed" ? " · Cerrada" : ""}</p></div>
           <div className="flex flex-wrap gap-2">{event?.trainingLessonId ? <span className="text-sm text-ink/70">Gestionada en Formación</span> : event ? status === "planned" && <>
             <button className={outline} onClick={() => setRoster(event)} aria-label={`Asistencia de ${title}`}>Asistencia</button>
+            {["service", "rehearsal"].includes(event.type) && <button className={outline} onClick={() => setService(event)}>Plan y servidores</button>}
             <button className={outline} onClick={() => setForm(event)} aria-label={`Editar ${title}`}>Editar</button>
             <button className={outline} disabled={busy} onClick={async () => {
               if (!window.confirm(`¿Cancelar ${title} del ${date}?`)) return;
@@ -69,6 +72,9 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
     </ResponsiveSheet>}
     {roster && <ResponsiveSheet title={`Asistencia · ${roster.title}`} onClose={() => setRoster(undefined)}>
       <ActivityRoster {...context} activity={roster} />
+    </ResponsiveSheet>}
+    {service && <ResponsiveSheet title={`Plan y servidores · ${service.title}`} onClose={() => setService(undefined)}>
+      <ServicePlanner {...context} activity={service} />
     </ResponsiveSheet>}
   </div>;
 }

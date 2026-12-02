@@ -2,6 +2,8 @@ export type McpToolKind = "query" | "mutation" | "action";
 
 // ponytail: static allowlist keeps dispatch small; un-tokened routes are admin-gated, and new public routes need an explicit entry here.
 const entries: Array<[string, McpToolKind]> = [
+  ["services.list", "query"], ["services.savePlan", "mutation"], ["services.assign", "mutation"], ["services.cancel", "mutation"],
+  ["services.mine", "query"], ["services.respond", "mutation"],
   ["ai.analyzeJournalEntry", "action"], ["ai.getAllAnalyses", "query"], ["ai.reviewAnalysis", "mutation"],
   ["ai.getAnalysisByEntry", "query"], ["ai.getAnalysisByTeen", "query"], ["ai.getCrisisAnalyses", "query"],
   ["ai.generateWeeklySummary", "action"], ["ai.generateTeenSummary", "action"], ["ai.predictDropout", "action"],
@@ -79,6 +81,7 @@ const adminOnlyEntries: Array<[string, McpToolKind]> = [
 ];
 const adminOnly = new Set(adminOnlyEntries.map(([path]) => path));
 const tokenAware = new Set([
+  "services.list", "services.savePlan", "services.assign", "services.cancel", "services.mine", "services.respond",
   "ai.analyzeJournalEntry", "ai.getAllAnalyses", "ai.generateTeenSummary", "ai.reviewAnalysis", "ai.predictDropout", "ai.chatWithAI", "ai.generateActivityRecommendations",
   "analytics.getLevel2Summary", "attendance.list", "attendance.listSessions", "attendance.createSession", "attendance.completeSession", "attendance.getSessionSummary",
   "attendance.retentionSummary", "attendance.qrCheckIn", "attendance.mark", "attendance.getNeedsContact", "attendance.deleteDate", "attendance.updateDate",
@@ -114,6 +117,11 @@ const calendarFields = {
 };
 const calendarRequired = ["campusId", "date", "startTime", "endTime", "title", "type"];
 const schemas: Record<string, object> = {
+  "services.list": objectSchema({ campusId: stringField, activityId: stringField }, ["campusId", "activityId"]),
+  "services.savePlan": objectSchema({ campusId: stringField, activityId: stringField, plan: stringField }, ["campusId", "activityId", "plan"]),
+  "services.assign": objectSchema({ campusId: stringField, activityId: stringField, email: stringField, team: stringField, duty: stringField }, ["campusId", "activityId", "email", "team", "duty"]),
+  "services.cancel": objectSchema({ campusId: stringField, activityId: stringField, shiftId: stringField }, ["campusId", "activityId", "shiftId"]),
+  "services.respond": objectSchema({ shiftId: stringField, accept: { type: "boolean" } }, ["shiftId", "accept"]),
   "training.list": objectSchema({ campusId: stringField }, ["campusId"]),
   "training.edition": objectSchema({ campusId: stringField, editionId: stringField }, ["campusId", "editionId"]),
   "training.saveCourse": objectSchema({
