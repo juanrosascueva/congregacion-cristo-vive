@@ -279,7 +279,12 @@ export default defineSchema({
     .index("by_series", ["organizationId", "campusId", "seriesKey"])
     .index("by_group", ["groupId"]),
 
+  serviceAvailability: defineTable({
+    userId: v.id("users"), date: v.string(), available: v.boolean(),
+  }).index("by_user_date", ["userId", "date"]),
+
   serviceShifts: defineTable({
+    notice: v.optional(v.union(v.literal("queued"), v.literal("sent"), v.literal("failed"))),
     activityId: v.id("churchActivities"),
     userId: v.id("users"),
     team: v.string(),

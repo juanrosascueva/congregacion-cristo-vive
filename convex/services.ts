@@ -1,5 +1,7 @@
+import { validServiceDate } from "./serviceDate";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalAction, internalMutation, mutation, query } from "./_generated/server";
 import { getUserFromToken } from "./authHelper";
 import { churchCampus, requireChurchCampus } from "./churchAccess";
 import { logAudit } from "./auditLog";
@@ -40,6 +42,8 @@ export const assign = mutation({
         !["service", "rehearsal"].includes(activity.type) || activity.status !== "planned") throw new ConvexError("Actividad no disponible.");
     const user = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", args.email.trim().toLowerCase())).unique();
     if (!user?.isActive) throw new ConvexError("El servidor necesita una cuenta activa.");
+    const availability = await ctx.db.query("serviceAvailability").withIndex("by_user_date", q => q.eq("userId", user._id).eq("date", activity.date)).unique();
+    if (availability?.available === false) throw new ConvexError("El servidor indicó que no está disponible ese día.");
     const team = args.team.trim(), duty = args.duty.trim();
     if (!team || !duty || team.length > 80 || duty.length > 120) throw new ConvexError("Revisa el equipo y la funciÃ³n.");
     const shifts = await ctx.db.query("serviceShifts").withIndex("by_user", q => q.eq("userId", user._id)).collect();
@@ -51,7 +55,8 @@ export const assign = mutation({
         throw new ConvexError("La persona ya tiene un turno que coincide con ese horario.");
       }
     }
-    const id = await ctx.db.insert("serviceShifts", { activityId: activity._id, userId: user._id, team, duty, state: "pending" });
+    const id = await ctx.db.insert("serviceShifts", { activityId: activity._id, userId: user._id, team, duty, state: "pending", notice: "queued" });
+    await ctx.scheduler.runAfter(0, internal.services.sendNotice, { id, email: user.email, message: `Tienes un turno para ${activity.title} el ${activity.date}, de ${activity.startTime} a ${activity.endTime}. Equipo: ${team}. Función: ${duty}. Ingresa al aplicativo para responder.` });
     await logAudit(ctx, { token: args.token, action: "services.assign", entityType: "serviceShift", entityId: id });
   },
 });
@@ -95,5 +100,54 @@ export const respond = mutation({
         !activity || activity.status !== "planned" || campus?.organization._id !== activity.organizationId) throw new ConvexError("Turno no disponible.");
     await ctx.db.patch(shift._id, { state: args.accept ? "confirmed" : "declined" });
     await logAudit(ctx, { userId: user._id, action: args.accept ? "services.confirm" : "services.decline", entityType: "serviceShift", entityId: shift._id });
+  },
+});
+
+export const setAvailability = mutation({
+  args: { token: v.string(), date: v.string(), available: v.boolean() },
+  handler: async (ctx, { token, date, available }) => {
+    const user = await getUserFromToken(ctx, token, true);
+    if (!user?.isActive) throw new ConvexError("Sesión no disponible.");
+    if (!validServiceDate(date)) throw new ConvexError("Revisa la fecha.");
+    const row = await ctx.db.query("serviceAvailability").withIndex("by_user_date", q => q.eq("userId", user._id).eq("date", date)).unique();
+    if (row) await ctx.db.patch(row._id, { available });
+    else await ctx.db.insert("serviceAvailability", { userId: user._id, date, available });
+  },
+});
+
+export const availability = query({
+  args: { token: v.string(), date: v.string(), coordinator: v.optional(v.object({ campusId: v.id("campus"), email: v.string() })) },
+  handler: async (ctx, { token, date, coordinator }) => {
+    if (coordinator) await requireChurchCampus(ctx, token, coordinator.campusId);
+    const user = coordinator
+      ? await ctx.db.query("users").withIndex("by_email", q => q.eq("email", coordinator.email.trim().toLowerCase())).unique()
+      : await getUserFromToken(ctx, token, true);
+    if (!user?.isActive) return null;
+    const row = await ctx.db.query("serviceAvailability").withIndex("by_user_date", q => q.eq("userId", user._id).eq("date", date)).unique();
+    return row?.available ?? null;
+  },
+});
+
+export const sendNotice = internalAction({
+  args: { id: v.id("serviceShifts"), email: v.string(), message: v.string() },
+  handler: async (ctx, { id, email, message }) => {
+    let sent = false;
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `shift-${id}` },
+        body: JSON.stringify({ from: process.env.FARO_EMAIL_FROM, to: [email], subject: "Nuevo turno en Congregación Cristo Vive", text: message }),
+      });
+      sent = response.ok;
+    } finally {
+      await ctx.runMutation(internal.services.recordNotice, { id, sent });
+    }
+  },
+});
+
+export const recordNotice = internalMutation({
+  args: { id: v.id("serviceShifts"), sent: v.boolean() },
+  handler: async (ctx, { id, sent }) => {
+    await ctx.db.patch(id, { notice: sent ? "sent" : "failed" });
   },
 });

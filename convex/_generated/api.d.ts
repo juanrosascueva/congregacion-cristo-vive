@@ -44,6 +44,7 @@ import type * as pastoralTasks from "../pastoralTasks.js";
 import type * as people from "../people.js";
 import type * as ppp from "../ppp.js";
 import type * as seed from "../seed.js";
+import type * as serviceDate from "../serviceDate.js";
 import type * as services from "../services.js";
 import type * as teens from "../teens.js";
 import type * as training from "../training.js";
@@ -95,6 +96,7 @@ declare const fullApi: ApiFromModules<{
   people: typeof people;
   ppp: typeof ppp;
   seed: typeof seed;
+  serviceDate: typeof serviceDate;
   services: typeof services;
   teens: typeof teens;
   training: typeof training;

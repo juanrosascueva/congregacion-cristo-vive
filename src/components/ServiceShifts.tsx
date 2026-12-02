@@ -24,6 +24,8 @@ function useOperation() {
 export function ServicePlanner({ token, campusId, activity }: { token: string; campusId: Id<"campus">; activity: Doc<"churchActivities"> }) {
   const args = { token, campusId, activityId: activity._id };
   const shifts = useQuery(api.services.list, args);
+  const [email, setEmail] = useState("");
+  const availability = useQuery(api.services.availability, email ? { token, date: activity.date, coordinator: { campusId, email } } : "skip");
   const savePlan = useMutation(api.services.savePlan);
   const assign = useMutation(api.services.assign);
   const cancel = useMutation(api.services.cancel);
@@ -44,10 +46,12 @@ export function ServicePlanner({ token, campusId, activity }: { token: string; c
       void run(async () => {
         await assign({ ...args, email: String(data.get("email")), team: String(data.get("team")), duty: String(data.get("duty")) });
         form.reset();
+        setEmail("");
       });
     }}>
       <h3 className="font-bold">Asignar turno</h3>
-      <label>Correo del servidor<input className={field} name="email" type="email" required /></label>
+      <label>Correo del servidor<input className={field} name="email" type="email" onBlur={event => setEmail(event.target.value)} required /></label>
+      {email && availability !== undefined && <p>{availability === null ? "Sin disponibilidad declarada" : availability ? "Disponible ese d韆" : "No disponible ese d韆"}</p>}
       <label>Equipo<input className={field} name="team" required maxLength={80} /></label>
       <label>Funci贸n<input className={field} name="duty" required maxLength={120} /></label>
       <button className={button} disabled={busy}>Asignar</button>
@@ -65,11 +69,19 @@ export function MyServiceShifts({ token }: { token: string }) {
   const shifts = useQuery(api.services.mine, { token });
   const respond = useMutation(api.services.respond);
   const { error, busy, run } = useOperation();
-  if (!shifts?.some(shift => shift.state !== "canceled")) return null;
+  const [date, setDate] = useState("");
+  const available = useQuery(api.services.availability, date ? { token, date } : "skip");
+  const setAvailability = useMutation(api.services.setAvailability);
   return <section className="space-y-3 rounded-card border border-ink/10 bg-card p-4">
     <h2 className="text-lg font-bold">Mis turnos</h2>
+    <details><summary>Mi disponibilidad</summary>
+      <label>Fecha<input className={field} type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
+      {date && available !== undefined && <div className="space-y-2"><p aria-live="polite">{available === null ? "Sin declarar" : available ? "Disponible" : "No disponible"}</p>
+        {[true, false].map(value => <button key={String(value)} className={button} disabled={busy || available === value} onClick={() => void run(() => setAvailability({ token, date, available: value }))}>{value ? "Puedo servir" : "No puedo servir"}</button>)}
+      </div>}
+    </details>
     {error && <p role="alert">{error}</p>}
-    <ul className="space-y-3">{shifts.filter(shift => shift.state !== "canceled").map(shift => <li key={shift._id}>
+    <ul className="space-y-3">{shifts?.filter(shift => shift.state !== "canceled").map(shift => <li key={shift._id}>
       <p className="font-semibold">{shift.activity.title} 路 {shift.activity.date} 路 {shift.activity.startTime}鈥搟shift.activity.endTime}</p>
       <p>{shift.team} 路 {shift.duty} 路 {states[shift.state]}</p>
       {shift.activity.servicePlan && <details><summary>Ver plan de la actividad</summary><p className="whitespace-pre-wrap break-words">{shift.activity.servicePlan}</p></details>}
