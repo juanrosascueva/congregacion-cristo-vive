@@ -1,7 +1,8 @@
+import { getUserFromToken } from "./authHelper";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { belongsToCampus, requireChurchCampus } from "./churchAccess";
+import { belongsToCampus, churchCampus, requireChurchCampus } from "./churchAccess";
 import { logAudit } from "./auditLog";
 
 const campusArgs = { token: v.string(), campusId: v.id("campus") };
@@ -201,5 +202,44 @@ export const setMembership = mutation({
     if (args.active) await ctx.db.insert("cellParticipants", { groupId: args.groupId, personId: person._id, joinedAt: now });
     else if (latest) await ctx.db.patch(latest._id, { endedAt: now });
     await logAudit(ctx, { token: args.token, action: args.active ? "cell.join" : "cell.leave", entityType: "person", entityId: person._id });
+  },
+});
+
+export const openCheckin = mutation({
+  args: { ...activityArgs, code: v.string() },
+  handler: async (ctx, args) => {
+    const { activity } = await requireActivity(ctx, args);
+    if (activity.status !== "planned" || activity.trainingLessonId || !/^[0-9a-f-]{36}$/.test(args.code)) throw new ConvexError("Actividad no disponible.");
+    const row = await ctx.db.query("activityCheckins").withIndex("by_activity", q => q.eq("activityId", activity._id)).unique();
+    const now = Date.now();
+    if (row && row.expires > now) return row.code;
+    const entry = { code: args.code, expires: now + 15 * 60_000 };
+    if (row) await ctx.db.patch(row._id, entry);
+    else await ctx.db.insert("activityCheckins", { activityId: activity._id, ...entry });
+    return entry.code;
+  },
+});
+
+export const checkIn = mutation({
+  args: { token: v.string(), code: v.string() },
+  handler: async (ctx, { token, code }) => {
+    const user = await getUserFromToken(ctx, token, true);
+    const qr = await ctx.db.query("activityCheckins").withIndex("by_code", q => q.eq("code", code)).unique();
+    const activity = qr && await ctx.db.get(qr.activityId);
+    if (!user?.isActive || !qr || qr.expires <= Date.now() || activity?.status !== "planned" || activity.trainingLessonId) throw new ConvexError("El QR ha vencido o la actividad ya no admite asistencia.");
+    const campus = await churchCampus(ctx, activity.campusId);
+    const person = await ctx.db.query("people").withIndex("by_portal_user", q => q.eq("portalUserId", user._id)).unique();
+    if (campus?.organization._id !== activity.organizationId || !belongsToCampus(person, activity.organizationId, activity.campusId) || person.status !== "active") throw new ConvexError("Necesitas una ficha activa vinculada a tu cuenta en esta sede.");
+    if (activity.groupId) {
+      const membership = await ctx.db.query("cellParticipants").withIndex("by_group_person", q => q.eq("groupId", activity.groupId!).eq("personId", person._id)).order("desc").first();
+      if (!membership || membership.endedAt) throw new ConvexError("Esta actividad es para integrantes del grupo.");
+    }
+    const existing = await ctx.db.query("activityAttendance").withIndex("by_activity_person", q => q.eq("activityId", activity._id).eq("personId", person._id)).unique();
+    if (existing && existing.status !== "present") throw new ConvexError("Ya hay una marca de asistencia. Consulta al coordinador.");
+    if (!existing) {
+      await ctx.db.insert("activityAttendance", { activityId: activity._id, personId: person._id, status: "present", recordedBy: user._id, updatedAt: new Date().toISOString() });
+      await logAudit(ctx, { token, action: "calendar.checkin", entityType: "churchActivity", entityId: activity._id, sensitivityLevel: "sensitive" });
+    }
+    return activity.title;
   },
 });

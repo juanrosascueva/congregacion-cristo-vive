@@ -51,7 +51,7 @@ export function ServicePlanner({ token, campusId, activity }: { token: string; c
     }}>
       <h3 className="font-bold">Asignar turno</h3>
       <label>Correo del servidor<input className={field} name="email" type="email" onBlur={event => setEmail(event.target.value)} required /></label>
-      {email && availability !== undefined && <p>{availability === null ? "Sin disponibilidad declarada" : availability ? "Disponible ese día" : "No disponible ese día"}</p>}
+      {email && availability !== undefined && <p>{availability === null ? "Sin disponibilidad declarada" : availability ? "Disponible ese dÃ­a" : "No disponible ese dÃ­a"}</p>}
       <label>Equipo<input className={field} name="team" required maxLength={80} /></label>
       <label>FunciÃ³n<input className={field} name="duty" required maxLength={120} /></label>
       <button className={button} disabled={busy}>Asignar</button>

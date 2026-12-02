@@ -292,6 +292,9 @@ export default defineSchema({
     state: v.union(v.literal("pending"), v.literal("confirmed"), v.literal("declined"), v.literal("canceled")),
   }).index("by_activity", ["activityId"]).index("by_user", ["userId"]),
 
+  activityCheckins: defineTable({ activityId: v.id("churchActivities"), code: v.string(), expires: v.number() })
+    .index("by_activity", ["activityId"]).index("by_code", ["code"]),
+
   activityAttendance: defineTable({
     activityId: v.id("churchActivities"),
     personId: v.id("people"),

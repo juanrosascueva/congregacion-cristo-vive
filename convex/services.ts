@@ -43,7 +43,7 @@ export const assign = mutation({
     const user = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", args.email.trim().toLowerCase())).unique();
     if (!user?.isActive) throw new ConvexError("El servidor necesita una cuenta activa.");
     const availability = await ctx.db.query("serviceAvailability").withIndex("by_user_date", q => q.eq("userId", user._id).eq("date", activity.date)).unique();
-    if (availability?.available === false) throw new ConvexError("El servidor indicó que no está disponible ese día.");
+    if (availability?.available === false) throw new ConvexError("El servidor indicÃ³ que no estÃ¡ disponible ese dÃ­a.");
     const team = args.team.trim(), duty = args.duty.trim();
     if (!team || !duty || team.length > 80 || duty.length > 120) throw new ConvexError("Revisa el equipo y la funciÃ³n.");
     const shifts = await ctx.db.query("serviceShifts").withIndex("by_user", q => q.eq("userId", user._id)).collect();
@@ -56,7 +56,7 @@ export const assign = mutation({
       }
     }
     const id = await ctx.db.insert("serviceShifts", { activityId: activity._id, userId: user._id, team, duty, state: "pending", notice: "queued" });
-    await ctx.scheduler.runAfter(0, internal.services.sendNotice, { id, email: user.email, message: `Tienes un turno para ${activity.title} el ${activity.date}, de ${activity.startTime} a ${activity.endTime}. Equipo: ${team}. Función: ${duty}. Ingresa al aplicativo para responder.` });
+    await ctx.scheduler.runAfter(0, internal.services.sendNotice, { id, email: user.email, message: `Tienes un turno para ${activity.title} el ${activity.date}, de ${activity.startTime} a ${activity.endTime}. Equipo: ${team}. FunciÃ³n: ${duty}. Ingresa al aplicativo para responder.` });
     await logAudit(ctx, { token: args.token, action: "services.assign", entityType: "serviceShift", entityId: id });
   },
 });
@@ -107,7 +107,7 @@ export const setAvailability = mutation({
   args: { token: v.string(), date: v.string(), available: v.boolean() },
   handler: async (ctx, { token, date, available }) => {
     const user = await getUserFromToken(ctx, token, true);
-    if (!user?.isActive) throw new ConvexError("Sesión no disponible.");
+    if (!user?.isActive) throw new ConvexError("SesiÃ³n no disponible.");
     if (!validServiceDate(date)) throw new ConvexError("Revisa la fecha.");
     const row = await ctx.db.query("serviceAvailability").withIndex("by_user_date", q => q.eq("userId", user._id).eq("date", date)).unique();
     if (row) await ctx.db.patch(row._id, { available });
@@ -136,7 +136,7 @@ export const sendNotice = internalAction({
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `shift-${id}` },
-        body: JSON.stringify({ from: process.env.FARO_EMAIL_FROM, to: [email], subject: "Nuevo turno en Congregación Cristo Vive", text: message }),
+        body: JSON.stringify({ from: process.env.FARO_EMAIL_FROM, to: [email], subject: "Nuevo turno en CongregaciÃ³n Cristo Vive", text: message }),
       });
       sent = response.ok;
     } finally {

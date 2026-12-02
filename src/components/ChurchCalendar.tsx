@@ -204,6 +204,8 @@ function ActivityForm({ activity, defaultDate, onDone, ...context }: CampusConte
 
 function ActivityRoster({ activity, ...context }: CampusContext & { activity: Activity }) {
   const args = { ...context, activityId: activity._id };
+  const openCheckin = useMutation(api.churchCalendar.openCheckin);
+  const [qr, setQr] = useState("");
   const roster = useQuery(api.churchCalendar.roster, args);
   const mark = useMutation(api.churchCalendar.mark);
   const [search, setSearch] = useState("");
@@ -212,6 +214,15 @@ function ActivityRoster({ activity, ...context }: CampusContext & { activity: Ac
   const { results } = usePaginatedQuery(api.people.list,
     search.trim().length >= 2 ? { ...context, search: search.trim() } : "skip", { initialNumItems: 15 });
   return <div className="space-y-4">
+    <button className={outline} disabled={busy} onClick={async () => {
+      setBusy(true); setError("");
+      try {
+        const code = await openCheckin({ ...args, code: crypto.randomUUID() });
+        const { toDataURL } = await import("qrcode");
+        setQr(await toDataURL(window.location.origin + "/#asistencia=" + code, { width: 256 }));
+      } catch (problem) { setError(errorText(problem)); } finally { setBusy(false); }
+    }}>Mostrar QR de asistencia</button>
+    {qr && <figure><img src={qr} alt="QR para confirmar asistencia" /><figcaption>Escanea e inicia sesión con tu cuenta. El QR vence 15 minutos después de generarlo.</figcaption></figure>}
     <form className="space-y-3" onSubmit={async (event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -236,4 +247,20 @@ function ActivityRoster({ activity, ...context }: CampusContext & { activity: Ac
       <p className="text-sm">Aún no se ha marcado asistencia.</p>}
     {roster?.truncated && <p className="text-sm">Se muestran los primeros 300 registros.</p>}
   </div>;
+}
+
+export function CheckIn({ token, code }: { token: string; code: string }) {
+  const mark = useMutation(api.churchCalendar.checkIn);
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <main className="mx-auto max-w-lg space-y-4 p-6"><h1 className="text-2xl font-bold">Asistencia a la actividad</h1>
+    {saved ? <p role="status">Asistencia registrada en {saved}.</p> : <button className={primary} disabled={busy} onClick={async () => {
+      setBusy(true); setError("");
+      try { setSaved(await mark({ token, code })); }
+      catch (problem) { setError(errorText(problem)); } finally { setBusy(false); }
+    }}>Confirmar mi asistencia</button>}
+    {error && <p role="alert">{error}</p>}
+    <a className={outline} href="/">Volver al inicio</a>
+  </main>;
 }

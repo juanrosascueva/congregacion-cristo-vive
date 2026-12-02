@@ -20,7 +20,7 @@ import Seguimiento from "./components/Seguimiento";
 import Administracion from "./components/Administracion";
 import ChurchDirectory from "./components/ChurchDirectory";
 import VisitorRegistration from "./components/VisitorRegistration";
-import ChurchCalendar from "./components/ChurchCalendar";
+import ChurchCalendar, { CheckIn } from "./components/ChurchCalendar";
 import ChurchTraining, { MyTraining } from "./components/ChurchTraining";
 import { MyServiceShifts } from "./components/ServiceShifts";
 
@@ -72,6 +72,9 @@ function AppContent() {
   if (!user) {
     return <LoginPage />;
   }
+
+  const checkInCode = new URLSearchParams(window.location.hash.slice(1)).get("asistencia");
+  if (token && checkInCode) return <CheckIn token={token} code={checkInCode} />;
 
   if (user.role === "member" && token) {
     return <main className="mx-auto min-h-screen max-w-4xl space-y-4 px-4 py-6 text-ink">
