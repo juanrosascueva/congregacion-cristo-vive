@@ -16,6 +16,24 @@ const stages = { visit: "Primera visita", contacted: "Contacto realizado", conne
 const relationships = { partner: "Pareja", parent: "Padre o madre", child: "Hijo o hija", sibling: "Hermano o hermana", guardian: "Encargado", dependent: "Persona a cargo", other: "Otro familiar" } as const;
 const purposes = { contact: "Contacto por visita", email: "Correo", whatsapp: "WhatsApp", photo: "Fotografía" } as const;
 const dateFormat = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" });
+const birthdayFormat = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", timeZone: "America/Lima" });
+
+function ageFromBirthDate(value?: string) {
+  if (!value) return undefined;
+  const birth = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(birth.getTime())) return undefined;
+  const today = new Date();
+  let age = today.getUTCFullYear() - birth.getUTCFullYear();
+  const birthdayPassed = today.getUTCMonth() > birth.getUTCMonth() || (today.getUTCMonth() === birth.getUTCMonth() && today.getUTCDate() >= birth.getUTCDate());
+  if (!birthdayPassed) age -= 1;
+  return age >= 0 && age < 130 ? age : undefined;
+}
+
+function birthdayLabel(value?: string) {
+  if (!value) return undefined;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? undefined : birthdayFormat.format(date);
+}
 
 function errorText(error: unknown) {
   if (error instanceof ConvexError && typeof error.data === "string") return error.data;
@@ -67,7 +85,7 @@ export default function ChurchDirectory({ campusName, onOpenTeen, ...context }: 
                 <button onClick={() => setSelected(person._id)} aria-pressed={selected === person._id}
                   className={`flex min-h-24 w-full items-start gap-3 rounded-card border p-4 text-left shadow-sm transition-colors hover:bg-primary-50 focus-visible:outline-primary-600 ${selected === person._id ? "border-primary-600 bg-primary-50" : "border-ink/10 bg-card"}`}>
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 text-sm font-bold text-primary-700">{person.firstName.slice(0, 1)}{person.lastName.slice(0, 1)}</span>
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{person.firstName} {person.lastName}</span><span className="mt-1 block text-sm text-ink/60">{person.hasResponsible ? "Con seguimiento" : "Sin seguimiento"}{person.integrationStage ? ` · ${stages[person.integrationStage]}` : ""}</span>{person.serviceRoles.length > 0 && <span className="mt-2 block text-xs font-semibold text-primary-700">{person.serviceRoles.map(role => `${role.duty} · ${role.team}`).join(" · ")}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{person.firstName} {person.lastName}</span><span className="mt-1 block text-sm text-ink/60">{person.hasResponsible ? "Con seguimiento" : "Sin seguimiento"}{person.integrationStage ? ` · ${stages[person.integrationStage]}` : ""}</span>{person.birthDate && <span className="mt-1 block text-xs text-ink/60">Cumpleaños: {birthdayLabel(person.birthDate)}{ageFromBirthDate(person.birthDate) !== undefined ? ` · ${ageFromBirthDate(person.birthDate)} años` : ""}</span>}{person.serviceRoles.length > 0 && <span className="mt-2 block text-xs font-semibold text-primary-700">{person.serviceRoles.map(role => `${role.duty} · ${role.team}`).join(" · ")}</span>}</span>
                   <span aria-hidden="true" className="text-primary-700">›</span>
                 </button>
               </li>)}
@@ -97,6 +115,7 @@ function PersonForm({ person, linkedTeen, onDone, ...context }: CampusContext & 
     const basics = {
       firstName: linkedTeen ? person!.firstName : read("firstName"), lastName: linkedTeen ? person!.lastName : read("lastName"),
       primaryPhone: read("primaryPhone") || undefined, email: read("email") || undefined, firstVisit: read("firstVisit") || undefined,
+      birthDate: read("birthDate") || undefined,
     };
     setBusy(true);
     setError("");
@@ -123,6 +142,7 @@ function PersonForm({ person, linkedTeen, onDone, ...context }: CampusContext & 
       <label className="text-sm font-semibold">Correo<input className={field} name="email" defaultValue={person?.email} type="email" maxLength={254} /></label>
     </div>}
     <label className="block text-sm font-semibold">Fecha de primera visita<input className={field} name="firstVisit" defaultValue={person?.firstVisit} type="date" /></label>
+    <label className="block text-sm font-semibold">Fecha de nacimiento<input className={field} name="birthDate" defaultValue={person?.birthDate} type="date" max={new Date().toISOString().slice(0, 10)} /><span className="mt-1 block text-xs font-normal text-ink/60">Se mostrará el cumpleaños y la edad calculada en la ficha.</span></label>
     {person ? <>
       <label className="block text-sm font-semibold">Etapa<select className={field} name="integrationStage" defaultValue={person.integrationStage ?? "visit"}>
         {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -177,6 +197,7 @@ function PersonDetail({ personId, onClose, onOpenTeen, ...context }: CampusConte
         <div><dt className="font-semibold">Teléfono</dt><dd>{person.primaryPhone || "Sin registrar"}</dd></div>
         <div><dt className="font-semibold">Correo</dt><dd className="break-words">{person.email || "Sin registrar"}</dd></div>
         <div><dt className="font-semibold">Primera visita</dt><dd>{person.firstVisit || "Sin registrar"}</dd></div>
+        <div><dt className="font-semibold">Cumpleaños</dt><dd>{birthdayLabel(person.birthDate) || "Sin registrar"}{ageFromBirthDate(person.birthDate) !== undefined ? ` · ${ageFromBirthDate(person.birthDate)} años` : ""}</dd></div>
         <div><dt className="font-semibold">Responsable de seguimiento</dt><dd>{responsibleName || "Sin asignar"}</dd></div>
         <div className="sm:col-span-2"><dt className="font-semibold">Próxima acción</dt><dd>{person.nextAction || "Sin programar"}{person.nextActionDate ? ` · ${person.nextActionDate}` : ""}</dd></div>
       </dl>}

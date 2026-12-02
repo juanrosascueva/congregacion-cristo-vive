@@ -13,6 +13,7 @@ const identity = {
   lastName: v.string(),
   primaryPhone: v.optional(v.string()),
   email: v.optional(v.string()),
+  birthDate: v.optional(v.string()),
 };
 const stage = v.union(v.literal("visit"), v.literal("contacted"), v.literal("connected"), v.literal("member"));
 const relationship = v.union(v.literal("partner"), v.literal("parent"), v.literal("child"), v.literal("sibling"), v.literal("guardian"), v.literal("dependent"), v.literal("other"));
@@ -107,8 +108,8 @@ export const list = query({
       : args.filter === "member" ? base.filter(q => q.eq(q.field("integrationStage"), "member"))
       : args.filter === "serving" ? base.filter(q => q.neq(q.field("serviceRoles"), undefined)) : base;
     const result = await filtered.paginate(pagination);
-    return { ...result, page: result.page.map(({ _id, firstName, lastName, integrationStage, nextActionDate, responsibleUserId, serviceRoles }) =>
-      ({ _id, firstName, lastName, integrationStage, nextActionDate, hasResponsible: Boolean(responsibleUserId), serviceRoles: serviceRoles ?? [] })) };
+    return { ...result, page: result.page.map(({ _id, firstName, lastName, integrationStage, nextActionDate, birthDate, responsibleUserId, serviceRoles }) =>
+      ({ _id, firstName, lastName, integrationStage, nextActionDate, birthDate, hasResponsible: Boolean(responsibleUserId), serviceRoles: serviceRoles ?? [] })) };
   },
 });
 
@@ -168,7 +169,7 @@ export const create = mutation({
     const now = new Date().toISOString();
     const personId = await ctx.db.insert("people", {
       ...profile, organizationId: organization._id, campusId: args.campusId, status: "active",
-      firstVisit: cleanDate(args.firstVisit), integrationStage: "visit",
+      firstVisit: cleanDate(args.firstVisit), birthDate: cleanDate(args.birthDate), integrationStage: "visit",
       responsibleUserId: user._id, createdAt: now, updatedAt: now,
     });
     await logAudit(ctx, { token: args.token, action: "people.create", entityType: "person", entityId: personId });
@@ -190,7 +191,7 @@ export const update = mutation({
     const teenEnrollment = await enrollmentsFor(ctx, person._id).filter((q) => q.neq(q.field("teenId"), undefined)).first();
     const identityChanges = teenEnrollment ? undefined : cleanIdentity(args);
     await ctx.db.patch(person._id, {
-      ...identityChanges, firstVisit: cleanDate(args.firstVisit), integrationStage: args.integrationStage,
+      ...identityChanges, firstVisit: cleanDate(args.firstVisit), birthDate: cleanDate(args.birthDate), integrationStage: args.integrationStage,
       portalUserId: identityChanges && identityChanges.email !== person.email ? undefined : person.portalUserId,
       nextAction: nextAction || undefined, nextActionDate, updatedAt: new Date().toISOString(),
       responsibleUserId: args.takeResponsibility ? user._id : person.responsibleUserId,
