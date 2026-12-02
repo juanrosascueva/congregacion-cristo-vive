@@ -17,6 +17,7 @@ const ROUTES = [
   { id: "jovenes", label: "Adolescentes", icon: "users", section: "operacion" },
   { id: "personas", label: "Personas y familias", icon: "users", section: "operacion" },
   { id: "infantil", label: "Ministerio infantil", icon: "users", section: "operacion" },
+  { id: "finanzas", label: "Finanzas e inventario", icon: "settings", section: "administracion" },
   { id: "calendario", label: "Calendario", icon: "check", section: "operacion" },
   { id: "formacion", label: "Formación", icon: "clipboard", section: "operacion" },
   { id: "seguimiento", label: "Seguimiento", icon: "clipboard", section: "operacion" },
@@ -50,10 +51,10 @@ export default function Layout({
   const { scope, scopeLabel } = useScope();
   
   const visibleRoutes = ROUTES.filter((route) =>
-    (!["personas", "calendario", "infantil"].includes(route.id) || showChurchDirectory) &&
+    (!["personas", "calendario", "infantil", "finanzas"].includes(route.id) || showChurchDirectory) &&
     (route.id !== "formacion" || showTraining) &&
     (!route.perms || route.perms.some((permission) => (auth as any)[permission])));
-  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "infantil", "formacion", "reportes", "administracion"].includes(route.id));
+  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "infantil", "finanzas", "formacion", "reportes", "administracion"].includes(route.id));
   const extraRouteActive = extraRoutes.some((route) => route.id === currentRoute);
 
   const displaySubtitle = scope.campusId ? scopeLabel : "Ministerio de Adolescentes";

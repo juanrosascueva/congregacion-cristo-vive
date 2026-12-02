@@ -281,6 +281,17 @@ export default defineSchema({
     .index("by_series", ["organizationId", "campusId", "seriesKey"])
     .index("by_group", ["groupId"]),
 
+  churchLedger: defineTable({
+    organizationId: v.id("organizations"), campusId: v.id("campus"), kind: v.union(v.literal("income"), v.literal("expense")),
+    amountCents: v.number(), category: v.string(), description: v.string(), date: v.string(),
+    reference: v.optional(v.string()), createdBy: v.id("users"), createdAt: v.string(),
+  }).index("by_campus_date", ["organizationId", "campusId", "date"]),
+  churchInventory: defineTable({
+    organizationId: v.id("organizations"), campusId: v.id("campus"), name: v.string(), category: v.string(),
+    quantity: v.number(), unit: v.string(), location: v.string(), condition: v.union(v.literal("good"), v.literal("repair"), v.literal("retired")),
+    updatedBy: v.id("users"), updatedAt: v.string(),
+  }).index("by_campus", ["organizationId", "campusId"]),
+
   childrenCollectors: defineTable({ personId: v.id("people"), collectorId: v.id("people") })
     .index("by_child", ["personId"]).index("by_pair", ["personId", "collectorId"]),
   childrenVisits: defineTable({

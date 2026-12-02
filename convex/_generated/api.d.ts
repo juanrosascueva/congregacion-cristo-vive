@@ -19,6 +19,7 @@ import type * as chat from "../chat.js";
 import type * as children from "../children.js";
 import type * as churchAccess from "../churchAccess.js";
 import type * as churchCalendar from "../churchCalendar.js";
+import type * as churchFinance from "../churchFinance.js";
 import type * as contactLogs from "../contactLogs.js";
 import type * as contacts from "../contacts.js";
 import type * as crisis from "../crisis.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   children: typeof children;
   churchAccess: typeof churchAccess;
   churchCalendar: typeof churchCalendar;
+  churchFinance: typeof churchFinance;
   contactLogs: typeof contactLogs;
   contacts: typeof contacts;
   crisis: typeof crisis;

@@ -1,4 +1,5 @@
 import ChildrenMinistry from "./components/ChildrenMinistry";
+import ChurchFinance from "./components/ChurchFinance";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
@@ -173,6 +174,8 @@ function AuthenticatedApp() {
             onNavigate={navigate}
           />
         );
+      case "finanzas":
+        return pilot && token ? <ChurchFinance {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
       case "infantil":
         return pilot && token ? <ChildrenMinistry {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":
