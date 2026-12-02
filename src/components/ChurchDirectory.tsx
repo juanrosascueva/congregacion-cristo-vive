@@ -26,43 +26,56 @@ export default function ChurchDirectory({ campusName, onOpenTeen, ...context }: 
   const [view, setView] = useState<"directory" | "intake">("directory");
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
+  const [filter, setFilter] = useState<"unassigned" | "assigned" | "member">();
   const [selected, setSelected] = useState<Id<"people">>();
   const [sheet, setSheet] = useState<"new" | "import">();
+  const summary = useQuery(api.people.summary, context);
   const { results, status, loadMore } = usePaginatedQuery(api.people.list,
-    view === "directory" ? { ...context, search: search.trim() || undefined, archived } : "skip", { initialNumItems: 20 });
-  return <div className="space-y-4">
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-sm font-semibold text-primary-700">{campusName}</p><h1 className="font-display text-3xl font-bold">Personas y familias</h1></div>
+    view === "directory" ? { ...context, search: search.trim() || undefined, archived, filter: archived ? undefined : filter } : "skip", { initialNumItems: 20 });
+  return <div className="space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div><p className="text-sm font-semibold text-primary-700">{campusName}</p><h1 className="font-display text-3xl font-bold">Personas</h1><p className="mt-1 text-sm text-ink/60">Conoce a las personas de tu iglesia y acompaña su camino.</p></div>
       <div className="flex flex-wrap gap-2">
+        <button className={outline} onClick={() => setView("intake")}>Compartir registro</button>
         <button className={outline} onClick={() => setSheet("import")}>Importar CSV</button>
-        <button className={primary} onClick={() => setSheet("new")}>Nueva ficha</button>
+        <button className={primary} onClick={() => setSheet("new")}>Registrar persona</button>
       </div>
     </header>
-    <nav aria-label="Personas y familias" className="flex flex-wrap gap-2">
-      <button className={view === "directory" ? primary : outline} aria-pressed={view === "directory"} onClick={() => setView("directory")}>Directorio</button>
-      <button className={view === "intake" ? primary : outline} aria-pressed={view === "intake"} onClick={() => setView("intake")}>Visitas recibidas</button>
+    <section aria-label="Resumen de personas" className="grid grid-cols-3 gap-2 sm:gap-3">
+      {[["Registradas", summary?.total], ["Miembros", summary?.members], ["Con responsable", summary?.assigned]].map(([label, value]) =>
+        <div key={label} className="rounded-card bg-primary-50 px-3 py-3 sm:px-5 sm:py-4"><p className="text-xs font-semibold text-primary-700 sm:text-sm">{label}</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-ink sm:text-3xl">{value === undefined ? "—" : `${value}${summary?.truncated ? "+" : ""}`}</p></div>)}
+    </section>
+    {summary?.truncated && <p className="text-sm text-ink/60">El resumen muestra hasta 1000 fichas de esta sede.</p>}
+    <nav aria-label="Vistas de personas" className="flex flex-wrap gap-2 border-b border-ink/10 pb-3">
+      <button className={view === "directory" ? primary : outline} aria-pressed={view === "directory"} onClick={() => setView("directory")}>Todas las personas</button>
+      <button className={view === "intake" ? primary : outline} aria-pressed={view === "intake"} onClick={() => setView("intake")}>Registros recibidos y enlaces</button>
     </nav>
     {view === "intake" ? <VisitInbox {...context} onOpen={(id) => { setView("directory"); setSelected(id); }} /> :
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(260px,2fr)_minmax(0,3fr)]">
-        <section className={panel} aria-label="Buscar fichas">
-          <label className="block text-sm font-semibold">Buscar por nombre<input type="search" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} className={field} /></label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} onChange={(event) => { setArchived(event.target.checked); setSelected(undefined); }} />Ver fichas archivadas</label>
+      <section className="space-y-4" aria-label="Directorio de personas">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-60 flex-1 text-sm font-semibold">Buscar por nombre<input type="search" placeholder="Nombre o apellido" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} className={field} /></label>
+            <label className="text-sm font-semibold">Estado<select className={field} value={archived ? "archived" : "active"} onChange={(event) => { setArchived(event.target.value === "archived"); setSelected(undefined); }}><option value="active">Activas</option><option value="archived">Archivadas</option></select></label>
+          </div>
+          {!archived && <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar personas">
+            {[[undefined, "Todas"], ["unassigned", "Sin responsable"], ["assigned", "Con responsable"], ["member", "Miembros"]].map(([value, label]) =>
+              <button key={label} type="button" className={filter === value ? primary : outline} aria-pressed={filter === value} onClick={() => { setFilter(value as typeof filter); setSelected(undefined); }}>{label}</button>)}
+          </div>}
           {status === "LoadingFirstPage" ? <p role="status">Cargando fichas…</p> :
             results.length === 0 ? <p>No hay fichas que mostrar.</p> :
-            <ul className="divide-y divide-ink/10">
+            <ul className="grid gap-3 md:grid-cols-2">
               {results.map((person) => <li key={person._id}>
                 <button onClick={() => setSelected(person._id)} aria-pressed={selected === person._id}
-                  className={`flex w-full flex-wrap items-center justify-between gap-1 rounded-lg px-2 py-3 text-left hover:bg-ink/5 ${selected === person._id ? "bg-primary-50 font-semibold" : ""}`}>
-                  <span>{person.firstName} {person.lastName}</span>
-                  {person.integrationStage && <span className="text-xs text-ink/70">{stages[person.integrationStage]}</span>}
+                  className={`flex min-h-24 w-full items-start gap-3 rounded-card border p-4 text-left shadow-sm transition-colors hover:bg-primary-50 focus-visible:outline-primary-600 ${selected === person._id ? "border-primary-600 bg-primary-50" : "border-ink/10 bg-card"}`}>
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 text-sm font-bold text-primary-700">{person.firstName.slice(0, 1)}{person.lastName.slice(0, 1)}</span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{person.firstName} {person.lastName}</span><span className="mt-1 block text-sm text-ink/60">{person.hasResponsible ? "Con responsable" : "Sin responsable"}{person.integrationStage ? ` · ${stages[person.integrationStage]}` : ""}</span></span>
+                  <span aria-hidden="true" className="text-primary-700">›</span>
                 </button>
               </li>)}
             </ul>}
           {(status === "CanLoadMore" || status === "LoadingMore") &&
             <button className={outline} onClick={() => loadMore(20)} disabled={status === "LoadingMore"}>Ver más fichas</button>}
-        </section>
-        {selected && <PersonDetail key={selected} {...context} personId={selected} onOpenTeen={onOpenTeen} onClose={() => setSelected(undefined)} />}
-      </div>}
+      </section>}
+    {selected && <ResponsiveSheet title="Ficha de persona" onClose={() => setSelected(undefined)}><PersonDetail key={selected} {...context} personId={selected} onOpenTeen={onOpenTeen} onClose={() => setSelected(undefined)} /></ResponsiveSheet>}
     {sheet === "new" && <ResponsiveSheet title="Nueva ficha" onClose={() => setSheet(undefined)}>
       <PersonForm {...context} onDone={(id) => { setView("directory"); setArchived(false); setSelected(id); setSheet(undefined); }} />
     </ResponsiveSheet>}

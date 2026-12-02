@@ -15,7 +15,7 @@ const ROUTES = [
   { id: "dashboard", label: "Mi ministerio", icon: "home", section: "operacion" },
   { id: "asistencia", label: "Asistencia", icon: "check", section: "operacion" },
   { id: "jovenes", label: "Adolescentes", icon: "users", section: "operacion" },
-  { id: "personas", label: "Personas y familias", icon: "users", section: "operacion" },
+  { id: "personas", label: "Personas", icon: "users", section: "operacion" },
   { id: "infantil", label: "Ministerio infantil", icon: "users", section: "operacion" },
   { id: "finanzas", label: "Finanzas", icon: "settings", section: "administracion" },
   { id: "cuentas-saldos", label: "Cuentas y saldos", icon: "chart", section: "administracion" },

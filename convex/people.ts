@@ -89,21 +89,38 @@ export const campuses = query({
 });
 
 export const list = query({
-  args: { ...campusArgs, search: v.optional(v.string()), archived: v.optional(v.boolean()), paginationOpts: paginationOptsValidator },
+  args: { ...campusArgs, search: v.optional(v.string()), archived: v.optional(v.boolean()), filter: v.optional(v.union(v.literal("unassigned"), v.literal("assigned"), v.literal("member"))), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
     const search = args.search?.trim().slice(0, 100);
     const status = args.archived ? "archived" : "active";
     const pagination = { ...args.paginationOpts, numItems: Math.min(50, args.paginationOpts.numItems) };
-    const result = search
+    const base = search
       ? await ctx.db.query("people").withSearchIndex("search_directory", (q) =>
         q.search("directoryName", directoryName(search, "").trim()).eq("organizationId", organization._id).eq("campusId", args.campusId).eq("status", status)
-      ).paginate(pagination)
+      )
       : await ctx.db.query("people").withIndex("by_directory", (q) =>
         q.eq("organizationId", organization._id).eq("campusId", args.campusId).eq("status", status)
-      ).order("desc").paginate(pagination);
-    return { ...result, page: result.page.map(({ _id, firstName, lastName, integrationStage, nextActionDate }) =>
-      ({ _id, firstName, lastName, integrationStage, nextActionDate })) };
+      ).order("desc");
+    const filtered = args.filter === "unassigned" ? base.filter(q => q.eq(q.field("responsibleUserId"), undefined))
+      : args.filter === "assigned" ? base.filter(q => q.neq(q.field("responsibleUserId"), undefined))
+      : args.filter === "member" ? base.filter(q => q.eq(q.field("integrationStage"), "member")) : base;
+    const result = await filtered.paginate(pagination);
+    return { ...result, page: result.page.map(({ _id, firstName, lastName, integrationStage, nextActionDate, responsibleUserId }) =>
+      ({ _id, firstName, lastName, integrationStage, nextActionDate, hasResponsible: Boolean(responsibleUserId) })) };
+  },
+});
+
+export const summary = query({
+  args: campusArgs,
+  handler: async (ctx, args) => {
+    const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
+    // ponytail: Counts are capped at 1000 records per sede; use a maintained counter if the directory grows beyond that.
+    const people = await ctx.db.query("people").withIndex("by_directory", q =>
+      q.eq("organizationId", organization._id).eq("campusId", args.campusId).eq("status", "active")).take(1001);
+    return { total: Math.min(people.length, 1000), truncated: people.length > 1000,
+      assigned: people.slice(0, 1000).filter(person => person.responsibleUserId).length,
+      members: people.slice(0, 1000).filter(person => person.integrationStage === "member").length };
   },
 });
 
