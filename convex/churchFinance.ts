@@ -6,7 +6,7 @@ import { logAudit } from "./auditLog";
 const scope = { token: v.string(), campusId: v.id("campus") };
 const validDate = (date: string) => {
   const parsed = new Date(date + "T00:00:00Z");
-  return /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === date;
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === date;
 };
 export const ledger = query({
   args: { ...scope, from: v.string(), to: v.string() },

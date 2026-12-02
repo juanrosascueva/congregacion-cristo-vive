@@ -8,10 +8,11 @@ type Scope={token:string;campusId:Id<"campus">};
 const field="block w-full rounded-xl border border-ink/15 bg-card px-3 py-2";
 const primary="game-pill game-pill--primary",outline="game-pill game-pill--outline";
 const today=()=>new Date(Date.now()-5*3600000).toISOString().slice(0,10);
+const monthEnd=(month:string)=>new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate().toString().padStart(2,"0");
 const money=(cents:number)=>new Intl.NumberFormat("es-PE",{style:"currency",currency:"PEN"}).format(cents/100);
 export default function ChurchFinance({campusName,...scope}:Scope&{campusName:string}){
  const [tab,setTab]=useState<"ledger"|"inventory">("ledger"),[month,setMonth]=useState(today().slice(0,7)),[sheet,setSheet]=useState(false),[kind,setKind]=useState<"income"|"expense">("income");
- const entries=useQuery(api.churchFinance.ledger,{...scope,from:month+"-01",to:month+"-31"}),items=useQuery(api.churchFinance.inventory,scope);
+ const entries=useQuery(api.churchFinance.ledger,{...scope,from:month+"-01",to:month+"-"+monthEnd(month)}),items=useQuery(api.churchFinance.inventory,scope);
  const income=entries?.filter(x=>x.kind==="income").reduce((a,x)=>a+x.amountCents,0)??0,expense=entries?.filter(x=>x.kind==="expense").reduce((a,x)=>a+x.amountCents,0)??0;
  return <div className="space-y-5"><header className="flex flex-wrap justify-between gap-3"><div><p className="text-sm text-primary-700">{campusName}</p><h1 className="font-display text-3xl font-bold">Finanzas e inventario</h1></div><button className={primary} onClick={()=>setSheet(true)}>{tab==="ledger"?"Registrar movimiento":"Agregar artículo"}</button></header>
  <nav className="flex gap-2"><button className={tab==="ledger"?primary:outline} onClick={()=>setTab("ledger")}>Finanzas</button><button className={tab==="inventory"?primary:outline} onClick={()=>setTab("inventory")}>Inventario</button></nav>
