@@ -261,6 +261,8 @@ export default defineSchema({
 
   churchActivities: defineTable({
     servicePlan: v.optional(v.string()),
+    childrenService: v.optional(v.boolean()),
+    childrenMaterials: v.optional(v.string()),
     organizationId: v.id("organizations"),
     campusId: v.id("campus"),
     groupId: v.optional(v.id("group")),
@@ -282,7 +284,7 @@ export default defineSchema({
   childrenCollectors: defineTable({ personId: v.id("people"), collectorId: v.id("people") })
     .index("by_child", ["personId"]).index("by_pair", ["personId", "collectorId"]),
   childrenVisits: defineTable({
-    campusId: v.id("campus"), personId: v.id("people"), collectorId: v.id("people"), room: v.string(), date: v.string(),
+    campusId: v.id("campus"), personId: v.id("people"), collectorId: v.id("people"), activityId: v.optional(v.id("churchActivities")), room: v.string(), date: v.string(),
     arrivedAt: v.string(), recordedBy: v.id("users"), departedAt: v.optional(v.string()),
     departedWith: v.optional(v.id("people")), releasedBy: v.optional(v.id("users")),
   }).index("by_campus_date", ["campusId", "date"]).index("by_person_open", ["personId", "departedAt"]),
