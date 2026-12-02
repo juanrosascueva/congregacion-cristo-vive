@@ -120,6 +120,27 @@ export const list = query({
   },
 });
 
+export const report = query({
+  args: { ...campusArgs },
+  handler: async (ctx, args) => {
+    const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
+    const courses = await ctx.db.query("trainingCourses").withIndex("by_campus", q => q.eq("organizationId", organization._id).eq("campusId", args.campusId)).take(100);
+    const rows = [] as Array<{ program: string; school: string; group: string; facilitator: string; participants: number; classes: number; attendance: number; certificates: number }>;
+    for (const course of courses) {
+      const editions = await ctx.db.query("trainingEditions").withIndex("by_course", q => q.eq("courseId", course._id)).take(25);
+      for (const edition of editions) {
+        const facilitator = await ctx.db.get(edition.facilitatorId);
+        const lessons = await ctx.db.query("trainingLessons").withIndex("by_edition", q => q.eq("editionId", edition._id)).take(51);
+        const enrollments = await ctx.db.query("trainingEnrollments").withIndex("by_edition_person", q => q.eq("editionId", edition._id)).take(101);
+        const progress = await Promise.all(enrollments.map(enrollment => ctx.db.query("trainingProgress").withIndex("by_enrollment_lesson", q => q.eq("enrollmentId", enrollment._id)).collect()));
+        const marks = progress.flat();
+        rows.push({ program: course.title, school: course.school, group: edition.name, facilitator: facilitator?.name ?? "Cuenta desactivada", participants: enrollments.length, classes: lessons.length, attendance: marks.length ? Math.round(marks.filter(mark => mark.attendance === "present").length / marks.length * 100) : 0, certificates: enrollments.filter(enrollment => enrollment.certificateCode).length });
+      }
+    }
+    return { rows, totals: { programs: courses.filter(course => !course.archived).length, groups: rows.length, participants: rows.reduce((total, row) => total + row.participants, 0), certificates: rows.reduce((total, row) => total + row.certificates, 0) } };
+  },
+});
+
 export const saveCourse = mutation({
   args: { ...campusArgs, courseId: v.optional(v.id("trainingCourses")), school: v.string(), title: v.string(), description: v.optional(v.string()), prerequisiteId: v.optional(v.id("trainingCourses")), archived: v.boolean() },
   handler: async (ctx, args) => {

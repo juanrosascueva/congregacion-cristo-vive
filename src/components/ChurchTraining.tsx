@@ -33,29 +33,37 @@ export default function ChurchTraining({ manager, facilitator, participant, camp
   const [courseForm, setCourseForm] = useState<Doc<"trainingCourses"> | "new">();
   const [editionCourse, setEditionCourse] = useState<Doc<"trainingCourses">>();
   const [mine, setMine] = useState(!manager && !facilitator);
+  const [view, setView] = useState<"programs" | "reports">("programs");
   const courses = useQuery(api.training.list, !mine && (manager || facilitator) ? context : "skip");
+  const report = useQuery(api.training.report, !mine && manager && view === "reports" ? context : "skip");
+  function exportCsv() {
+    if (!report) return;
+    const lines = [["Programa", "Escuela", "Grupo", "Facilitador", "Participantes", "Clases", "Asistencia %", "Certificados"], ...report.rows.map(row => [row.program, row.school, row.group, row.facilitator, row.participants, row.classes, row.attendance, row.certificates])];
+    const csv = lines.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" })); link.download = "reporte-formacion.csv"; link.click(); URL.revokeObjectURL(link.href);
+  }
   return <div className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-sm font-semibold text-primary-700">{campusName}</p><h1 className="font-display text-3xl font-bold">Formación</h1></div>
-      {manager && !mine && <button className={primary} onClick={() => setCourseForm("new")}>Nuevo curso</button>}
+      <div><p className="text-sm font-semibold text-primary-700">{campusName}</p><h1 className="font-display text-3xl font-bold">Formación</h1><p className="mt-1 text-sm text-ink/60">Programas, grupos, clases y avance de cada persona.</p></div>
+      {manager && !mine && <div className="flex flex-wrap gap-2"><button className={outline} onClick={() => setView(view === "reports" ? "programs" : "reports")}>{view === "reports" ? "Ver programas" : "Reportes"}</button>{view === "reports" && <button className={primary} onClick={exportCsv} disabled={!report}>Exportar CSV</button>}<button className={primary} onClick={() => setCourseForm("new")}>Nuevo programa</button></div>}
     </header>
     {participant && (manager || facilitator) && <nav aria-label="Formación" className="flex gap-2">
       <button className={mine ? outline : primary} aria-pressed={!mine} onClick={() => setMine(false)}>Gestionar cursos</button>
       <button className={mine ? primary : outline} aria-pressed={mine} onClick={() => setMine(true)}>Mis cursos</button>
     </nav>}
-    {mine ? <MyTraining token={context.token} /> : selected ? <EditionDetail key={selected} {...context} editionId={selected} manager={manager} onClose={() => setSelected(undefined)} /> :
+    {mine ? <MyTraining token={context.token} /> : view === "reports" ? <TrainingReport report={report} /> : selected ? <EditionDetail key={selected} {...context} editionId={selected} manager={manager} onClose={() => setSelected(undefined)} /> :
       courses === undefined ? <p role="status">Cargando cursos…</p> : !courses.length ? <p className={panel}>Aún no hay cursos disponibles.</p> :
       <ul className="grid gap-3 xl:grid-cols-2">{courses.map((course) => <li key={course._id} className={panel}>
-        <div><p className="text-sm text-ink/70">{course.school}{course.archived ? " · Archivado" : ""}</p><h2 className="text-lg font-bold">{course.title}</h2></div>
+        <div><p className="text-sm text-ink/70">{course.school}{course.archived ? " · Archivado" : ""}</p><h2 className="text-lg font-bold">{course.title}</h2><p className="text-xs text-ink/60">Programa</p></div>
         {course.description && <p className="text-sm">{course.description}</p>}
         {course.prerequisiteId && <p className="text-sm">Requisito: {courses.find((other) => other._id === course.prerequisiteId)?.title || "Curso anterior de la ruta"}</p>}
         {course.editions.length > 0 && <ul className="space-y-2">{course.editions.map((edition) => <li key={edition._id}>
           <button className="font-semibold text-primary-700 underline" onClick={() => setSelected(edition._id)}>{edition.name}</button>
-          <span className="ml-2 text-sm">{edition.state === "closed" ? "Cerrada" : "Abierta"}</span>
+          <span className="ml-2 text-sm">Grupo · {edition.state === "closed" ? "Cerrado" : "Abierto"}</span>
         </li>)}</ul>}
         {manager && <div className="flex flex-wrap gap-2">
-          <button className={outline} onClick={() => setCourseForm(course)}>Editar curso</button>
-          {!course.archived && <button className={outline} onClick={() => setEditionCourse(course)}>Abrir edición</button>}
+          <button className={outline} onClick={() => setCourseForm(course)}>Editar programa</button>
+          {!course.archived && <button className={outline} onClick={() => setEditionCourse(course)}>Abrir grupo</button>}
         </div>}
       </li>)}</ul>}
     {courseForm && <ResponsiveSheet title={courseForm === "new" ? "Nuevo curso" : "Editar curso"} onClose={() => setCourseForm(undefined)}>
@@ -64,6 +72,14 @@ export default function ChurchTraining({ manager, facilitator, participant, camp
     {editionCourse && <ResponsiveSheet title="Abrir edición" onClose={() => setEditionCourse(undefined)}>
       <EditionForm {...context} courseId={editionCourse._id} onDone={(id) => { setEditionCourse(undefined); setSelected(id); }} />
     </ResponsiveSheet>}
+  </div>;
+}
+
+function TrainingReport({ report }: { report?: { rows: Array<{ program: string; school: string; group: string; facilitator: string; participants: number; classes: number; attendance: number; certificates: number }>; totals: { programs: number; groups: number; participants: number; certificates: number } } }) {
+  if (!report) return <p role="status" className={panel}>Cargando reporte…</p>;
+  return <div className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-4">{[["Programas activos", report.totals.programs], ["Grupos", report.totals.groups], ["Participantes", report.totals.participants], ["Certificados", report.totals.certificates]].map(([label, value]) => <div className="rounded-card bg-primary-50 p-4" key={label}><p className="text-sm text-primary-700">{label}</p><p className="text-3xl font-bold tabular-nums">{value}</p></div>)}</div>
+    {report.rows.length === 0 ? <p className={panel}>Aún no hay grupos de formación para reportar.</p> : <div className="overflow-x-auto rounded-card border border-ink/10 bg-card"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-primary-50"><tr>{["Programa", "Grupo", "Facilitador", "Participantes", "Clases", "Asistencia", "Certificados"].map(label => <th className="p-3 font-semibold" key={label}>{label}</th>)}</tr></thead><tbody>{report.rows.map(row => <tr className="border-t border-ink/10" key={`${row.program}:${row.group}`}><td className="p-3"><strong>{row.program}</strong><br /><span className="text-xs text-ink/60">{row.school}</span></td><td className="p-3">{row.group}</td><td className="p-3">{row.facilitator}</td><td className="p-3 tabular-nums">{row.participants}</td><td className="p-3 tabular-nums">{row.classes}</td><td className="p-3 tabular-nums">{row.attendance}%</td><td className="p-3 tabular-nums">{row.certificates}</td></tr>)}</tbody></table></div>}
   </div>;
 }
 
