@@ -93,6 +93,18 @@ function AppContent() {
   return <AuthenticatedApp />;
 }
 
+function FinanceWorkspace({ token, view }: { token: string; view: "ledger" | "inventory" | "report" | "campuses" }) {
+  const campuses = useQuery(api.churchFinance.campuses, { token });
+  const [selected, setSelected] = useState("");
+  if (!campuses) return <p role="status">Cargando sedes…</p>;
+  if (campuses.length === 0) return <p>No tienes acceso financiero a ninguna sede.</p>;
+  const active = campuses.find(campus => campus.campusId === selected) ?? campuses[0];
+  return <div className="space-y-4">
+    <label className="block max-w-sm text-sm font-semibold">Sede<select className="mt-1 block w-full rounded-lg border border-ink/20 bg-card px-3 py-2" value={view === "campuses" ? selected : active.campusId} onChange={event => setSelected(event.target.value)}>{view === "campuses" && <option value="">Todas las sedes autorizadas</option>}{campuses.map(campus => <option key={campus.campusId} value={campus.campusId}>{campus.campusName}</option>)}</select></label>
+    {view === "report" || view === "campuses" ? <ChurchFinanceReport token={token} campusId={view === "campuses" && !selected ? undefined : active.campusId} campusName={view === "campuses" && !selected ? "Sedes autorizadas" : active.campusName} byCampus={view === "campuses"} /> : <ChurchFinance key={active.campusId + view} token={token} campusId={active.campusId} campusName={active.campusName} initialTab={view} />}
+  </div>;
+}
+
 function AuthenticatedApp() {
   const [currentRoute, setCurrentRoute] = useState("dashboard");
   const [currentProfileId, setCurrentProfileId] = useState<string | null>(null);
@@ -177,12 +189,12 @@ function AuthenticatedApp() {
         );
       case "finanzas":
       case "cuentas-saldos":
-        return pilot && token ? <ChurchFinance {...pilot} token={token} initialTab="ledger" /> : <p>Módulo no disponible en esta sede.</p>;
+        return token ? <FinanceWorkspace token={token} view="ledger" /> : null;
       case "inventario":
-        return pilot && token ? <ChurchFinance {...pilot} token={token} initialTab="inventory" /> : <p>Módulo no disponible en esta sede.</p>;
+        return token ? <FinanceWorkspace token={token} view="inventory" /> : null;
       case "informes-finanzas":
       case "informes-sedes":
-        return pilot && token ? <ChurchFinanceReport {...pilot} token={token} byCampus={currentRoute === "informes-sedes"} /> : <p>Módulo no disponible en esta sede.</p>;
+        return token ? <FinanceWorkspace token={token} view={currentRoute === "informes-sedes" ? "campuses" : "report"} /> : null;
       case "infantil":
         return pilot && token ? <ChildrenMinistry {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":
