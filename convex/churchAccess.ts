@@ -39,8 +39,7 @@ export async function churchCampus(ctx: QueryCtx, campusId: Id<"campus">) {
   const campus = await ctx.db.get(campusId);
   if (!campus?.organizationId) return null;
   const organization = await ctx.db.get(campus.organizationId);
-  // The existing application is single-organization until all legacy APIs are migrated.
-  if (organization?.slug !== CHURCH_SLUG || organization.pilotCampusId !== campusId) return null;
+  if (organization?.slug !== CHURCH_SLUG) return null;
   return { campus, organization };
 }
 

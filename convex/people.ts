@@ -67,9 +67,24 @@ export const pilot = query({
     const access = await getEffectiveAccess(ctx, args.token);
     if (!access) return null;
     const org = await ctx.db.query("organizations").withIndex("by_slug", (q) => q.eq("slug", CHURCH_SLUG)).unique();
-    if (!org?.pilotCampusId || !canManageCampus(access, org.pilotCampusId)) return null;
-    const context = await churchCampus(ctx, org.pilotCampusId);
-    return context ? { campusId: context.campus._id, campusName: context.campus.name } : null;
+    if (!org) return null;
+    const permitted = (await ctx.db.query("campus").collect()).filter(campus =>
+      campus.organizationId === org._id && canManageCampus(access, campus._id)
+    );
+    const selected = permitted.find(campus => campus._id === org.pilotCampusId) ?? permitted[0];
+    return selected ? { campusId: selected._id, campusName: selected.name } : null;
+  },
+});
+
+export const campuses = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const access = await getEffectiveAccess(ctx, token);
+    const organization = await ctx.db.query("organizations").withIndex("by_slug", q => q.eq("slug", CHURCH_SLUG)).unique();
+    if (!access || !organization) return [];
+    return (await ctx.db.query("campus").collect())
+      .filter(campus => campus.organizationId === organization._id && canManageCampus(access, campus._id))
+      .map(campus => ({ campusId: campus._id, campusName: campus.name }));
   },
 });
 

@@ -68,14 +68,34 @@ export const access = query({
   handler: async (ctx, args) => {
     const userAccess = await getEffectiveAccess(ctx, args.token);
     const org = await ctx.db.query("organizations").withIndex("by_slug", (q) => q.eq("slug", CHURCH_SLUG)).unique();
-    if (!userAccess || !org?.pilotCampusId) return null;
-    const context = await churchCampus(ctx, org.pilotCampusId);
-    if (!context) return null;
-    const manager = canManageCampus(userAccess, context.campus._id);
-    const edition = await ctx.db.query("trainingEditions").withIndex("by_facilitator", (q) => q.eq("facilitatorId", userAccess.user._id))
-      .filter((q) => q.and(q.eq(q.field("campusId"), context.campus._id), q.eq(q.field("organizationId"), org._id))).first();
-    const participant = Boolean(await myPerson(ctx, args.token));
-    return manager || edition || participant ? { campusId: context.campus._id, campusName: context.campus.name, manager, facilitator: Boolean(edition), participant } : null;
+    if (!userAccess || !org) return null;
+    const person = await myPerson(ctx, args.token);
+    const editions = await ctx.db.query("trainingEditions").withIndex("by_facilitator", q => q.eq("facilitatorId", userAccess.user._id)).take(200);
+    for (const campus of await ctx.db.query("campus").collect()) {
+      if (campus.organizationId !== org._id) continue;
+      const manager = canManageCampus(userAccess, campus._id);
+      const facilitator = editions.some(edition => edition.campusId === campus._id && edition.organizationId === org._id);
+      const participant = person?.campusId === campus._id;
+      if (manager || facilitator || participant) return { campusId: campus._id, campusName: campus.name, manager, facilitator, participant };
+    }
+    return null;
+  },
+});
+
+export const campuses = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const access = await getEffectiveAccess(ctx, token);
+    const org = await ctx.db.query("organizations").withIndex("by_slug", q => q.eq("slug", CHURCH_SLUG)).unique();
+    if (!access || !org) return [];
+    const person = await myPerson(ctx, token);
+    const editions = await ctx.db.query("trainingEditions").withIndex("by_facilitator", q => q.eq("facilitatorId", access.user._id)).take(200);
+    return (await ctx.db.query("campus").collect()).filter(campus => campus.organizationId === org._id).flatMap(campus => {
+      const manager = canManageCampus(access, campus._id);
+      const facilitator = editions.some(edition => edition.campusId === campus._id && edition.organizationId === org._id);
+      const participant = person?.campusId === campus._id;
+      return manager || facilitator || participant ? [{ campusId: campus._id, campusName: campus.name, manager, facilitator, participant }] : [];
+    });
   },
 });
 

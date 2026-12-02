@@ -117,8 +117,14 @@ function AuthenticatedApp() {
 
   const { token } = useAuth();
   const { scope } = useScope();
-  const pilot = useQuery(api.people.pilot, token ? { token } : "skip");
-  const training = useQuery(api.training.access, token ? { token } : "skip");
+  const campuses = useQuery(api.people.campuses, token ? { token } : "skip");
+  const trainingCampuses = useQuery(api.training.campuses, token ? { token } : "skip");
+  const [churchCampusId, setChurchCampusId] = useState("");
+  const churchCampus = campuses?.find(campus => campus.campusId === churchCampusId)
+    ?? campuses?.find(campus => campus.campusId === scope.campusId) ?? campuses?.[0];
+  const trainingCampus = trainingCampuses?.find(campus => campus.campusId === churchCampusId)
+    ?? trainingCampuses?.find(campus => campus.campusId === scope.campusId) ?? trainingCampuses?.[0];
+  const campusPicker = (options: NonNullable<typeof campuses>, activeId: string) => <label className="mb-4 block max-w-sm text-sm font-semibold">Sede<select className="mt-1 block w-full rounded-lg border border-ink/20 bg-card px-3 py-2" value={activeId} onChange={event => setChurchCampusId(event.target.value)}>{options.map(campus => <option key={campus.campusId} value={campus.campusId}>{campus.campusName}</option>)}</select></label>;
   const allTeens = useQuery(api.teens.list, token ? { token } : {});
   
   const teens = useMemo(() => {
@@ -170,13 +176,13 @@ function AuthenticatedApp() {
     }
     switch (currentRoute) {
       case "personas":
-        return pilot && token ? <ChurchDirectory {...pilot} token={token} onOpenTeen={(id) => navigate("personas", id)} /> :
+        return churchCampus && token && campuses ? <>{campusPicker(campuses, churchCampus.campusId)}<ChurchDirectory key={churchCampus.campusId} {...churchCampus} token={token} onOpenTeen={(id) => navigate("personas", id)} /></> :
           <p className="p-4 text-sm">El directorio no está habilitado para tu cuenta.</p>;
       case "calendario":
-        return pilot && token ? <ChurchCalendar {...pilot} token={token} onOpenAttendance={() => navigate("asistencia")} /> :
+        return churchCampus && token && campuses ? <>{campusPicker(campuses, churchCampus.campusId)}<ChurchCalendar key={churchCampus.campusId} {...churchCampus} token={token} onOpenAttendance={() => navigate("asistencia")} /></> :
           <p className="p-4 text-sm">El calendario no está habilitado para tu cuenta.</p>;
       case "formacion":
-        return training && token ? <ChurchTraining {...training} token={token} /> :
+        return trainingCampus && token && trainingCampuses ? <>{campusPicker(trainingCampuses, trainingCampus.campusId)}<ChurchTraining key={trainingCampus.campusId} {...trainingCampus} token={token} /></> :
           <p className="p-4 text-sm">Formación no está habilitada para tu cuenta.</p>;
       case "dashboard":
         return (
@@ -196,7 +202,7 @@ function AuthenticatedApp() {
       case "informes-sedes":
         return token ? <FinanceWorkspace token={token} view={currentRoute === "informes-sedes" ? "campuses" : "report"} /> : null;
       case "infantil":
-        return pilot && token ? <ChildrenMinistry {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
+        return churchCampus && token && campuses ? <>{campusPicker(campuses, churchCampus.campusId)}<ChildrenMinistry key={churchCampus.campusId} {...churchCampus} token={token} /></> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":
         return (
           <Asistencia
@@ -234,7 +240,7 @@ function AuthenticatedApp() {
   };
 
   return (
-    <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark} showChurchDirectory={Boolean(pilot)} showTraining={Boolean(training)}>
+    <Layout currentRoute={currentRoute} onNavigate={navigate} dark={dark} setDark={setDark} showChurchDirectory={Boolean(campuses?.length)} showTraining={Boolean(trainingCampuses?.length)}>
       {currentRoute === "dashboard" && token && <MyServiceShifts token={token} />}
       {renderView()}
     </Layout>
