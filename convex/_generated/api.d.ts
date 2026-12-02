@@ -16,6 +16,7 @@ import type * as authHelper from "../authHelper.js";
 import type * as authz from "../authz.js";
 import type * as campus from "../campus.js";
 import type * as chat from "../chat.js";
+import type * as children from "../children.js";
 import type * as churchAccess from "../churchAccess.js";
 import type * as churchCalendar from "../churchCalendar.js";
 import type * as contactLogs from "../contactLogs.js";
@@ -68,6 +69,7 @@ declare const fullApi: ApiFromModules<{
   authz: typeof authz;
   campus: typeof campus;
   chat: typeof chat;
+  children: typeof children;
   churchAccess: typeof churchAccess;
   churchCalendar: typeof churchCalendar;
   contactLogs: typeof contactLogs;

@@ -1,3 +1,4 @@
+import ChildrenMinistry from "./components/ChildrenMinistry";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
@@ -172,6 +173,8 @@ function AuthenticatedApp() {
             onNavigate={navigate}
           />
         );
+      case "infantil":
+        return pilot && token ? <ChildrenMinistry {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":
         return (
           <Asistencia

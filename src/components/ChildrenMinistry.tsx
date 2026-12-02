@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import ResponsiveSheet from "./ResponsiveSheet";
+
+type Scope = { token: string; campusId: Id<"campus"> };
+const field = "block w-full rounded-xl border border-ink/15 bg-card px-3 py-2";
+const primary = "game-pill game-pill--primary";
+const outline = "game-pill game-pill--outline";
+const time = (value: string) => new Date(value).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit" });
+
+export default function ChildrenMinistry({ campusName, ...scope }: Scope & { campusName: string }) {
+  const [date, setDate] = useState(new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10));
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<Id<"childrenVisits">>();
+  const entries = useQuery(api.children.list, { ...scope, date });
+  const selectedEntry = entries?.rows.find(row => row._id === selected);
+  return <div className="space-y-5">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div><p className="text-sm font-semibold text-primary-700">{campusName}</p><h1 className="font-display text-3xl font-bold text-balance">Ministerio infantil</h1></div>
+      <button className={primary} onClick={() => setOpen(true)}>Registrar entrada</button>
+    </header>
+    <div className="grid grid-cols-3 gap-3">{[
+      ["Entradas", entries?.rows.length], ["En salones", entries?.rows.filter(row => !row.departedAt).length], ["Salidas", entries?.rows.filter(row => row.departedAt).length],
+    ].map(([label, value]) => <div key={label} className="rounded-card border border-ink/10 bg-card p-4"><p className="text-sm text-ink/60">{label}</p><p className="text-3xl font-bold tabular-nums text-primary-700">{value ?? "—"}</p></div>)}</div>
+    <label className="block max-w-xs text-sm font-semibold">Fecha<input className={field} type="date" required value={date} onChange={event => setDate(event.target.value)} /></label>
+    {!entries ? <p role="status">Cargando entradas…</p> : <div className="grid gap-3 md:grid-cols-2">{entries.rows.map(row => <article key={row._id} className="space-y-3 rounded-card border border-ink/10 bg-card p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3"><h2 className="font-bold">{row.name}</h2><span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">{row.departedAt ? "Retirado" : "En salón"}</span></div>
+      <p className="text-sm">{row.room} · Entrada {time(row.arrivedAt)}{row.departedAt && " · Salida " + time(row.departedAt)}</p>
+      <p className="text-sm text-ink/60">Retiro previsto con {row.collector}</p>
+      {!row.departedAt && <button className={outline} onClick={() => setSelected(row._id)}>Registrar salida</button>}
+    </article>)}</div>}
+    {entries?.rows.length === 0 && <p className="rounded-card border border-ink/10 bg-card p-6">No hay entradas registradas en esta fecha.</p>}
+    {entries?.truncated && <p>Se muestran las primeras 200 entradas. Los contadores corresponden a estos registros.</p>}
+    {open && <ResponsiveSheet title="Registrar entrada" onClose={() => setOpen(false)}><ChildForm scope={scope} onDone={() => setOpen(false)} /></ResponsiveSheet>}
+    {selectedEntry && <ResponsiveSheet title={"Salida de " + selectedEntry.name} onClose={() => setSelected(undefined)}><ChildForm scope={scope} personId={selectedEntry.personId} visitId={selectedEntry._id} onDone={() => setSelected(undefined)} /></ResponsiveSheet>}
+  </div>;
+}
+
+function PersonSelect({ scope, label, onChange }: { scope: Scope; label: string; onChange: (id: Id<"people">) => void }) {
+  const [search, setSearch] = useState("");
+  const { results } = usePaginatedQuery(api.people.list, search.trim().length >= 2 ? { ...scope, search: search.trim() } : "skip", { initialNumItems: 15 });
+  return <div className="space-y-2"><label className="block text-sm font-semibold">Buscar {label}<input type="search" className={field} value={search} onChange={event => setSearch(event.target.value)} /></label>
+    <label className="block text-sm font-semibold">{label}<select className={field} defaultValue="" key={search} onChange={event => onChange(event.target.value as Id<"people">)}><option value="">Selecciona una ficha</option>{results.map(person => <option key={person._id} value={person._id}>{person.firstName} {person.lastName}</option>)}</select></label>
+  </div>;
+}
+
+function ChildForm({ scope, personId: initialPerson, visitId, onDone }: { scope: Scope; personId?: Id<"people">; visitId?: Id<"childrenVisits">; onDone: () => void }) {
+  const [personId, setPerson] = useState(initialPerson);
+  const [collectorId, setCollector] = useState<Id<"people">>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const authorized = useQuery(api.children.authorized, personId ? { ...scope, personId } : "skip");
+  const authorize = useMutation(api.children.authorize);
+  const enter = useMutation(api.children.enter);
+  const depart = useMutation(api.children.depart);
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true); setError("");
+    try { await action(); } catch (problem) { setError(problem instanceof ConvexError && typeof problem.data === "string" ? problem.data : "No se pudo guardar. Inténtalo nuevamente."); } finally { setBusy(false); }
+  }
+  return <div className="space-y-5">
+    {!initialPerson && <PersonSelect scope={scope} label="niño o niña" onChange={id => { setPerson(id); setCollector(undefined); }} />}
+    {personId && <>
+      <details className="rounded-xl border border-ink/10 p-4"><summary className="cursor-pointer font-semibold">Personas autorizadas para el retiro</summary>
+        <p className="my-3 text-sm text-ink/60">Registra la autorización del responsable familiar antes de habilitar un retiro.</p>
+        <PersonSelect scope={scope} label="persona autorizada" onChange={setCollector} />
+        <button className={outline} disabled={busy || !collectorId} onClick={() => void run(() => authorize({ ...scope, personId, collectorId: collectorId!, allowed: true }))}>Autorizar retiro</button>
+        <ul className="mt-3 space-y-2">{authorized?.map(row => <li key={row._id} className="flex flex-wrap items-center justify-between gap-2">{row.name}<button className={outline} disabled={busy} onClick={() => void run(() => authorize({ ...scope, personId, collectorId: row.collectorId, allowed: false }))}>Revocar autorización</button></li>)}</ul>
+      </details>
+      <form className="space-y-4" onSubmit={event => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        void run(async () => {
+          const collectorId = String(data.get("collector")) as Id<"people">;
+          if (visitId) await depart({ ...scope, visitId, collectorId });
+          else await enter({ ...scope, personId, collectorId, room: String(data.get("room")) });
+          onDone();
+        });
+      }}>
+        <label className="block text-sm font-semibold">{visitId ? "Persona presente para recoger" : "Persona prevista para recoger"}<select name="collector" className={field} defaultValue="" required><option value="">Selecciona una persona autorizada</option>{authorized?.map(row => <option key={row._id} value={row.collectorId}>{row.name}</option>)}</select></label>
+        {!visitId && <label className="block text-sm font-semibold">Salón<input name="room" className={field} required maxLength={80} /></label>}
+        {visitId && <label className="flex items-start gap-2 text-sm"><input type="checkbox" required />Verifiqué presencialmente la identidad y la autorización de la persona que recoge.</label>}
+        <button className={primary} disabled={busy || !authorized?.length}>{visitId ? "Confirmar salida" : "Guardar entrada"}</button>
+      </form>
+    </>}
+    {error && <p role="alert" className="text-danger-700">{error}</p>}
+  </div>;
+}
