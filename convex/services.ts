@@ -151,3 +151,20 @@ export const recordNotice = internalMutation({
     await ctx.db.patch(id, { notice: sent ? "sent" : "failed" });
   },
 });
+
+export const retryNotice = mutation({
+  args: { ...scope, shiftId: v.id("serviceShifts") },
+  handler: async (ctx, args) => {
+    const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
+    const shift = await ctx.db.get(args.shiftId);
+    const activity = shift && await ctx.db.get(shift.activityId);
+    const user = shift && await ctx.db.get(shift.userId);
+    if (!shift || !activity || !user?.isActive || activity._id !== args.activityId || activity.campusId !== args.campusId || activity.organizationId !== organization._id || activity.status !== "planned" || !["pending", "confirmed"].includes(shift.state) || shift.notice === "sent" || shift.notice === "queued") throw new ConvexError("El aviso no se puede reenviar.");
+    await ctx.db.patch(shift._id, { notice: "queued" });
+    await ctx.scheduler.runAfter(0, internal.services.sendNotice, {
+      id: shift._id, email: user.email,
+      message: `Tienes un turno para ${activity.title} el ${activity.date}, de ${activity.startTime} a ${activity.endTime}. Equipo: ${shift.team}. Función: ${shift.duty}. Ingresa al aplicativo para responder.`,
+    });
+    await logAudit(ctx, { token: args.token, action: "services.notice.retry", entityType: "serviceShift", entityId: shift._id });
+  },
+});

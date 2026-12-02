@@ -29,6 +29,7 @@ export function ServicePlanner({ token, campusId, activity }: { token: string; c
   const savePlan = useMutation(api.services.savePlan);
   const assign = useMutation(api.services.assign);
   const cancel = useMutation(api.services.cancel);
+  const retryNotice = useMutation(api.services.retryNotice);
   const { error, busy, run } = useOperation();
   return <div className="space-y-4">
     <form className="space-y-2" onSubmit={event => {
@@ -59,6 +60,8 @@ export function ServicePlanner({ token, campusId, activity }: { token: string; c
     {error && <p role="alert">{error}</p>}
     <ul className="space-y-2">{shifts?.map(shift => <li key={shift._id} className="flex flex-wrap items-center gap-3">
       <span>{shift.name} · {shift.team} · {shift.duty} · {states[shift.state]}</span>
+      {shift.notice && <span className="text-sm text-ink/60">{shift.notice === "sent" ? "Correo aceptado por Resend" : shift.notice === "queued" ? "Correo pendiente" : "Falló el correo"}</span>}
+      {(shift.state === "pending" || shift.state === "confirmed") && (!shift.notice || shift.notice === "failed") && <button className={button} disabled={busy} onClick={() => void run(() => retryNotice({ ...args, shiftId: shift._id }))}>Reintentar correo</button>}
       {(shift.state === "pending" || shift.state === "confirmed") && <button className={button} disabled={busy} onClick={() =>
         void run(() => cancel({ ...args, shiftId: shift._id }))}>Cancelar turno de {shift.name}</button>}
     </li>)}</ul>

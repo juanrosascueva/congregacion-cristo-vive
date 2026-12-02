@@ -210,6 +210,7 @@ export const openCheckin = mutation({
   handler: async (ctx, args) => {
     const { activity } = await requireActivity(ctx, args);
     if (activity.status !== "planned" || activity.trainingLessonId || !/^[0-9a-f-]{36}$/.test(args.code)) throw new ConvexError("Actividad no disponible.");
+    if (activity.date !== new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10)) throw new ConvexError("El QR solo se habilita el día de la actividad.");
     const row = await ctx.db.query("activityCheckins").withIndex("by_activity", q => q.eq("activityId", activity._id)).unique();
     const now = Date.now();
     if (row && row.expires > now) return row.code;
@@ -227,6 +228,7 @@ export const checkIn = mutation({
     const qr = await ctx.db.query("activityCheckins").withIndex("by_code", q => q.eq("code", code)).unique();
     const activity = qr && await ctx.db.get(qr.activityId);
     if (!user?.isActive || !qr || qr.expires <= Date.now() || activity?.status !== "planned" || activity.trainingLessonId) throw new ConvexError("El QR ha vencido o la actividad ya no admite asistencia.");
+    if (activity.date !== new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10)) throw new ConvexError("El QR corresponde a otra fecha.");
     const campus = await churchCampus(ctx, activity.campusId);
     const person = await ctx.db.query("people").withIndex("by_portal_user", q => q.eq("portalUserId", user._id)).unique();
     if (campus?.organization._id !== activity.organizationId || !belongsToCampus(person, activity.organizationId, activity.campusId) || person.status !== "active") throw new ConvexError("Necesitas una ficha activa vinculada a tu cuenta en esta sede.");

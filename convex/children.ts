@@ -23,7 +23,7 @@ export const authorized = query({
   handler: async (ctx, args) => {
     const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
     const person = await ctx.db.get(args.personId);
-    if (!belongsToCampus(person, organization._id, args.campusId)) throw new ConvexError("Ficha no disponible.");
+    if (!belongsToCampus(person, organization._id, args.campusId)) return [];
     const links = await ctx.db.query("childrenCollectors").withIndex("by_child", q => q.eq("personId", person._id)).collect();
     return (await Promise.all(links.map(async link => {
       const collector = await ctx.db.get(link.collectorId);
@@ -71,8 +71,9 @@ export const enter = mutation({
 });
 
 export const depart = mutation({
-  args: { ...scope, visitId: v.id("childrenVisits"), collectorId: v.id("people") },
+  args: { ...scope, visitId: v.id("childrenVisits"), collectorId: v.id("people"), identityVerified: v.boolean() },
   handler: async (ctx, args) => {
+    if (!args.identityVerified) throw new ConvexError("Confirma la verificación presencial de identidad.");
     const { organization, user } = await requireChurchCampus(ctx, args.token, args.campusId);
     const entry = await ctx.db.get(args.visitId);
     if (!entry || entry.campusId !== args.campusId || entry.departedAt) throw new ConvexError("Entrada no disponible.");
@@ -122,7 +123,7 @@ export const childCard = query({
   handler: async (ctx, args) => {
     const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
     const person = await ctx.db.get(args.personId);
-    if (!belongsToCampus(person, organization._id, args.campusId) || person.status !== "active") throw new ConvexError("Ficha no disponible.");
+    if (!belongsToCampus(person, organization._id, args.campusId) || person.status !== "active") return null;
     return { name: person.firstName + " " + person.lastName };
   },
 });

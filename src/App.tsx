@@ -4,6 +4,7 @@ import ChurchFinanceReport from "./components/ChurchFinanceReport";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 import { useAttendanceMap } from "./hooks/useAttendanceMap";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { ScopeProvider, useScope } from "./hooks/useScope";
@@ -106,7 +107,12 @@ function FinanceWorkspace({ token, view }: { token: string; view: "ledger" | "in
 }
 
 function AuthenticatedApp() {
-  const [currentRoute, setCurrentRoute] = useState("dashboard");
+  const childScan = window.location.hash.startsWith("#infantil?")
+    ? new URLSearchParams(window.location.hash.slice("#infantil?".length)) : null;
+  const scannedCampus = childScan?.get("sede") ?? "";
+  const scannedChild = childScan?.get("persona") ?? "";
+  const validChildScan = /^[a-z0-9]{32}$/.test(scannedCampus) && /^[a-z0-9]{32}$/.test(scannedChild);
+  const [currentRoute, setCurrentRoute] = useState(validChildScan ? "infantil" : "dashboard");
   const [currentProfileId, setCurrentProfileId] = useState<string | null>(null);
   const [dark, setDark] = useState(() => localStorage.getItem(DARK_KEY) === "true");
 
@@ -119,7 +125,7 @@ function AuthenticatedApp() {
   const { scope } = useScope();
   const campuses = useQuery(api.people.campuses, token ? { token } : "skip");
   const trainingCampuses = useQuery(api.training.campuses, token ? { token } : "skip");
-  const [churchCampusId, setChurchCampusId] = useState("");
+  const [churchCampusId, setChurchCampusId] = useState(validChildScan ? scannedCampus : "");
   const churchCampus = campuses?.find(campus => campus.campusId === churchCampusId)
     ?? campuses?.find(campus => campus.campusId === scope.campusId) ?? campuses?.[0];
   const trainingCampus = trainingCampuses?.find(campus => campus.campusId === churchCampusId)
@@ -202,7 +208,7 @@ function AuthenticatedApp() {
       case "informes-sedes":
         return token ? <FinanceWorkspace token={token} view={currentRoute === "informes-sedes" ? "campuses" : "report"} /> : null;
       case "infantil":
-        return churchCampus && token && campuses ? <>{campusPicker(campuses, churchCampus.campusId)}<ChildrenMinistry key={churchCampus.campusId} {...churchCampus} token={token} /></> : <p>Módulo no disponible en esta sede.</p>;
+        return churchCampus && token && campuses ? <>{campusPicker(campuses, churchCampus.campusId)}<ChildrenMinistry key={churchCampus.campusId} {...churchCampus} token={token} initialPersonId={validChildScan && churchCampus.campusId === scannedCampus ? scannedChild as Id<"people"> : undefined} /></> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":
         return (
           <Asistencia
