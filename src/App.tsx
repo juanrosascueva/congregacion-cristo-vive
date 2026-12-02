@@ -175,7 +175,10 @@ function AuthenticatedApp() {
           />
         );
       case "finanzas":
-        return pilot && token ? <ChurchFinance {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
+      case "cuentas-saldos":
+        return pilot && token ? <ChurchFinance {...pilot} token={token} initialTab="ledger" /> : <p>Módulo no disponible en esta sede.</p>;
+      case "inventario":
+        return pilot && token ? <ChurchFinance {...pilot} token={token} initialTab="inventory" /> : <p>Módulo no disponible en esta sede.</p>;
       case "infantil":
         return pilot && token ? <ChildrenMinistry {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":

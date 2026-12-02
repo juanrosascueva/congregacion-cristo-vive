@@ -10,8 +10,8 @@ const primary="game-pill game-pill--primary",outline="game-pill game-pill--outli
 const today=()=>new Date(Date.now()-5*3600000).toISOString().slice(0,10);
 const monthEnd=(month:string)=>new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate().toString().padStart(2,"0");
 const money=(cents:number)=>new Intl.NumberFormat("es-PE",{style:"currency",currency:"PEN"}).format(cents/100);
-export default function ChurchFinance({campusName,...scope}:Scope&{campusName:string}){
- const [tab,setTab]=useState<"ledger"|"inventory">("ledger"),[month,setMonth]=useState(today().slice(0,7)),[sheet,setSheet]=useState(false),[kind,setKind]=useState<"income"|"expense">("income");
+export default function ChurchFinance({campusName,initialTab="ledger",...scope}:Scope&{campusName:string;initialTab?:"ledger"|"inventory"}){
+ const [tab,setTab]=useState<"ledger"|"inventory">(initialTab),[month,setMonth]=useState(today().slice(0,7)),[sheet,setSheet]=useState(false),[kind,setKind]=useState<"income"|"expense">("income");
  const ledger=useQuery(api.churchFinance.ledger,{...scope,from:month+"-01",to:month+"-"+monthEnd(month)}),items=useQuery(api.churchFinance.inventory,scope);
  const [accountId,setAccountId]=useState<Id<"churchAccounts">>();
  const [mode,setMode]=useState<"entry"|"account"|"transfer">("entry");

@@ -17,7 +17,9 @@ const ROUTES = [
   { id: "jovenes", label: "Adolescentes", icon: "users", section: "operacion" },
   { id: "personas", label: "Personas y familias", icon: "users", section: "operacion" },
   { id: "infantil", label: "Ministerio infantil", icon: "users", section: "operacion" },
-  { id: "finanzas", label: "Finanzas e inventario", icon: "settings", section: "administracion" },
+  { id: "finanzas", label: "Finanzas", icon: "settings", section: "administracion" },
+  { id: "cuentas-saldos", label: "Cuentas y saldos", icon: "chart", section: "administracion" },
+  { id: "inventario", label: "Inventario", icon: "clipboard", section: "administracion" },
   { id: "calendario", label: "Calendario", icon: "check", section: "operacion" },
   { id: "formacion", label: "Formación", icon: "clipboard", section: "operacion" },
   { id: "seguimiento", label: "Seguimiento", icon: "clipboard", section: "operacion" },
@@ -46,6 +48,7 @@ export default function Layout({
 }: LayoutProps) {
   const [chatOpen, setChatOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [financeOpen, setFinanceOpen] = useState(["finanzas", "cuentas-saldos", "inventario"].includes(currentRoute));
   const auth = useAuth();
   const { logout } = auth;
   const { scope, scopeLabel } = useScope();
@@ -54,7 +57,7 @@ export default function Layout({
     (!["personas", "calendario", "infantil", "finanzas"].includes(route.id) || showChurchDirectory) &&
     (route.id !== "formacion" || showTraining) &&
     (!route.perms || route.perms.some((permission) => (auth as any)[permission])));
-  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "infantil", "finanzas", "formacion", "reportes", "administracion"].includes(route.id));
+  const extraRoutes = visibleRoutes.filter((route) => ["personas", "calendario", "infantil", "finanzas", "cuentas-saldos", "inventario", "formacion", "reportes", "administracion"].includes(route.id));
   const extraRouteActive = extraRoutes.some((route) => route.id === currentRoute);
 
   const displaySubtitle = scope.campusId ? scopeLabel : "Ministerio de Adolescentes";
@@ -83,7 +86,7 @@ export default function Layout({
           {(["operacion", "analitica", "administracion"] as const).map((section) => {
             const routes = visibleRoutes.filter((route) => route.section === section);
             if (!routes.length) return null;
-            return <div key={section} className="mb-3 last:mb-0"><p className="px-3 pb-1 text-[10px] font-bold uppercase text-ink/35">{section === "operacion" ? "Operación" : section === "analitica" ? "Analítica" : "Administración"}</p><div className="flex flex-col gap-1">{routes.map((r) => <button key={r.id} onClick={() => onNavigate(r.id)} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${currentRoute === r.id || (["campana", "ia", "ajustes", "accesos", "auditoria"].includes(currentRoute) && r.id === "administracion") ? "bg-primary-50 text-primary-700" : "text-ink/60 hover:bg-ink/5"}`}><Icon name={r.icon} cls="w-[18px] h-[18px]" /><span>{r.label}</span></button>)}</div></div>;
+            return <div key={section} className="mb-3 last:mb-0"><p className="px-3 pb-1 text-[10px] font-bold uppercase text-ink/35">{section === "operacion" ? "Operación" : section === "analitica" ? "Analítica" : "Administración"}</p><div className="flex flex-col gap-1">{routes.filter(r => !["cuentas-saldos", "inventario"].includes(r.id)).map((r) => r.id === "finanzas" ? <div key={r.id}><button aria-expanded={financeOpen} onClick={() => setFinanceOpen(!financeOpen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${["finanzas", "cuentas-saldos", "inventario"].includes(currentRoute) ? "bg-primary-50 text-primary-700" : "text-ink/60 hover:bg-ink/5"}`}><Icon name={r.icon} cls="w-[18px] h-[18px]" /><span className="flex-1 text-left">{r.label}</span><span aria-hidden="true">{financeOpen ? "⌄" : "›"}</span></button>{financeOpen && <div className="ml-8 border-l border-ink/10 pl-2">{visibleRoutes.filter(child => ["cuentas-saldos", "inventario"].includes(child.id)).map(child => <button key={child.id} onClick={() => onNavigate(child.id)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${currentRoute === child.id ? "bg-primary-50 font-semibold text-primary-700" : "text-ink/60 hover:bg-ink/5"}`}>{child.label}</button>)}</div>}</div> : <button key={r.id} onClick={() => onNavigate(r.id)} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${currentRoute === r.id || (["campana", "ia", "ajustes", "accesos", "auditoria"].includes(currentRoute) && r.id === "administracion") ? "bg-primary-50 text-primary-700" : "text-ink/60 hover:bg-ink/5"}`}><Icon name={r.icon} cls="w-[18px] h-[18px]" /><span>{r.label}</span></button>)}</div></div>;
           })}
         </nav>
         {setDark && (
