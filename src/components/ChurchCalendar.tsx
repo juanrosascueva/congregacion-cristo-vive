@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
@@ -38,6 +38,8 @@ function today() {
 export default function ChurchCalendar({ campusName, onOpenAttendance, ...context }: CampusContext & { campusName: string; onOpenAttendance: () => void }) {
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [selected, setSelected] = useState(today);
+  const [dayOpen, setDayOpen] = useState(false);
+  const registerButton = useRef<HTMLButtonElement>(null);
   const [form, setForm] = useState<Activity | "new">();
   const [roster, setRoster] = useState<Activity>();
   const [service, setService] = useState<Activity>();
@@ -66,6 +68,14 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
     byDate.set(meeting.date, day);
   }
   const dayMeetings = byDate.get(selected) ?? [];
+  const dayTitle = dayFormat.format(new Date(selected));
+  const detailOpen = Boolean(form || roster || service);
+  function closeDetails() {
+    setForm(undefined);
+    setRoster(undefined);
+    setService(undefined);
+    if (dayOpen && detailOpen) requestAnimationFrame(() => registerButton.current?.focus());
+  }
   function selectDate(date: string) {
     setSelected(date);
     setMonth(date.slice(0, 7));
@@ -100,8 +110,8 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
           const entries = byDate.get(date) ?? [];
           const inMonth = date.startsWith(month);
           const isToday = date === currentDay;
-          return <button key={date} type="button" disabled={!inMonth} onClick={() => selectDate(date)}
-            aria-current={isToday ? "date" : undefined} aria-pressed={selected === date}
+          return <button key={date} type="button" disabled={!inMonth} onClick={() => { selectDate(date); setDayOpen(true); }}
+            aria-current={isToday ? "date" : undefined} aria-haspopup="dialog"
             aria-label={`${dayFormat.format(new Date(date))}, ${entries.length} ${entries.length === 1 ? "actividad" : "actividades"}`}
             className={`relative flex min-h-12 min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-left focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 sm:min-h-24 sm:items-start sm:px-2 ${selected === date ? "bg-primary-50 ring-1 ring-inset ring-primary-500 dark:bg-primary-950/40" : inMonth ? "bg-card hover:bg-primary-50 dark:hover:bg-primary-950/30" : "bg-paper text-ink/35"}`}>
             <span className={`grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums ${isToday ? "bg-primary-600 text-white" : ""}`}>{Number(date.slice(-2))}</span>
@@ -114,11 +124,17 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
         })}
       </div>
     </section>
-    <section aria-labelledby="calendar-agenda" className={panel}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 id="calendar-agenda" className="font-display text-lg font-bold">Agenda del día</h2><p className="text-sm capitalize text-ink/70">{dayFormat.format(new Date(selected))}</p></div>
-        <button className={outline} onClick={() => setForm("new")}><Plus size={16} aria-hidden="true" />Añadir en esta fecha</button>
-      </div>
+    {(dayOpen || detailOpen) && <ResponsiveSheet
+      title={form ? (form === "new" ? "Programar actividad" : "Editar actividad") : roster ? `Asistencia · ${roster.title}` : service ? `Plan y servidores · ${service.title}` : `Agenda · ${dayTitle}`}
+      onClose={() => { closeDetails(); if (!detailOpen) setDayOpen(false); }}
+    >
+      {detailOpen && dayOpen && <button autoFocus type="button" className={`${outline} mb-4`} onClick={closeDetails}><ChevronLeft size={16} aria-hidden="true" />Volver a las actividades del día</button>}
+      {form ? <ActivityForm {...context} activity={form === "new" ? undefined : form} defaultDate={selected}
+        onDone={(date) => { selectDate(date); closeDetails(); setDayOpen(true); }} /> :
+      roster ? <ActivityRoster {...context} activity={roster} /> :
+      service ? <ServicePlanner {...context} activity={service} /> :
+      <section aria-label="Actividades del día" className="space-y-4">
+        <button ref={registerButton} className={primary} onClick={() => setForm("new")}><Plus size={16} aria-hidden="true" />Registrar actividad</button>
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
       {!calendar ? <p role="status">Cargando actividades…</p> :
         dayMeetings.length === 0 ? <p className="rounded-lg border border-dashed border-ink/15 px-4 py-5 text-sm text-ink/70">No hay actividades programadas para este día.</p> :
@@ -133,19 +149,10 @@ export default function ChurchCalendar({ campusName, onOpenAttendance, ...contex
               setBusy(true); setError("");
               try { await cancel({ ...context, activityId: event._id }); } catch (problem) { setError(errorText(problem)); } finally { setBusy(false); }
             }} aria-label={`Cancelar ${title}`}>Cancelar</button>
-          </> : <button className={outline} onClick={onOpenAttendance}>Abrir asistencia de adolescentes</button>}</div>
+          </> : <button className={outline} onClick={() => { setDayOpen(false); onOpenAttendance(); }}>Abrir asistencia de adolescentes</button>}</div>
         </li>)}</ul>}
       {calendar?.truncated && <p className="text-sm">Se muestran las primeras 300 actividades de cada tipo para este mes.</p>}
-    </section>
-    {form && <ResponsiveSheet title={form === "new" ? "Programar actividad" : "Editar esta fecha"} onClose={() => setForm(undefined)}>
-      <ActivityForm {...context} activity={form === "new" ? undefined : form} defaultDate={selected}
-        onDone={(date) => { selectDate(date); setForm(undefined); }} />
-    </ResponsiveSheet>}
-    {roster && <ResponsiveSheet title={`Asistencia · ${roster.title}`} onClose={() => setRoster(undefined)}>
-      <ActivityRoster {...context} activity={roster} />
-    </ResponsiveSheet>}
-    {service && <ResponsiveSheet title={`Plan y servidores · ${service.title}`} onClose={() => setService(undefined)}>
-      <ServicePlanner {...context} activity={service} />
+      </section>}
     </ResponsiveSheet>}
   </div>;
 }
