@@ -281,8 +281,13 @@ export default defineSchema({
     .index("by_series", ["organizationId", "campusId", "seriesKey"])
     .index("by_group", ["groupId"]),
 
+  churchAccounts: defineTable({
+    organizationId: v.id("organizations"), campusId: v.id("campus"), name: v.string(), institution: v.optional(v.string()),
+    type: v.union(v.literal("cash"), v.literal("bank")), currency: v.string(), openingBalanceCents: v.number(), active: v.boolean(), createdBy: v.id("users"), createdAt: v.string(),
+  }).index("by_campus", ["organizationId", "campusId"]),
   churchLedger: defineTable({
-    organizationId: v.id("organizations"), campusId: v.id("campus"), kind: v.union(v.literal("income"), v.literal("expense")),
+    accountId: v.optional(v.id("churchAccounts")), transferId: v.optional(v.string()),
+    organizationId: v.id("organizations"), campusId: v.id("campus"), kind: v.union(v.literal("income"), v.literal("expense"), v.literal("transfer_in"), v.literal("transfer_out")),
     amountCents: v.number(), category: v.string(), description: v.string(), date: v.string(),
     reference: v.optional(v.string()), createdBy: v.id("users"), createdAt: v.string(),
   }).index("by_campus_date", ["organizationId", "campusId", "date"]),
