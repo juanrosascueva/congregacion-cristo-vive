@@ -1,5 +1,6 @@
 import ChildrenMinistry from "./components/ChildrenMinistry";
 import ChurchFinance from "./components/ChurchFinance";
+import ChurchFinanceReport from "./components/ChurchFinanceReport";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
@@ -179,6 +180,9 @@ function AuthenticatedApp() {
         return pilot && token ? <ChurchFinance {...pilot} token={token} initialTab="ledger" /> : <p>Módulo no disponible en esta sede.</p>;
       case "inventario":
         return pilot && token ? <ChurchFinance {...pilot} token={token} initialTab="inventory" /> : <p>Módulo no disponible en esta sede.</p>;
+      case "informes-finanzas":
+      case "informes-sedes":
+        return pilot && token ? <ChurchFinanceReport {...pilot} token={token} byCampus={currentRoute === "informes-sedes"} /> : <p>Módulo no disponible en esta sede.</p>;
       case "infantil":
         return pilot && token ? <ChildrenMinistry {...pilot} token={token} /> : <p>Módulo no disponible en esta sede.</p>;
       case "asistencia":
