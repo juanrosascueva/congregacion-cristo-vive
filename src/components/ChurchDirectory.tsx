@@ -26,7 +26,7 @@ export default function ChurchDirectory({ campusName, onOpenTeen, ...context }: 
   const [view, setView] = useState<"directory" | "intake">("directory");
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
-  const [filter, setFilter] = useState<"unassigned" | "assigned" | "member">();
+  const [filter, setFilter] = useState<"unassigned" | "assigned" | "member" | "serving">();
   const [selected, setSelected] = useState<Id<"people">>();
   const [sheet, setSheet] = useState<"new" | "import">();
   const summary = useQuery(api.people.summary, context);
@@ -41,8 +41,8 @@ export default function ChurchDirectory({ campusName, onOpenTeen, ...context }: 
         <button className={primary} onClick={() => setSheet("new")}>Registrar persona</button>
       </div>
     </header>
-    <section aria-label="Resumen de personas" className="grid grid-cols-3 gap-2 sm:gap-3">
-      {[["Registradas", summary?.total], ["Miembros", summary?.members], ["Con responsable", summary?.assigned]].map(([label, value]) =>
+    <section aria-label="Resumen de personas" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+      {[["Registradas", summary?.total], ["Sirven", summary?.serving], ["Con seguimiento", summary?.assigned], ["Miembros", summary?.members]].map(([label, value]) =>
         <div key={label} className="rounded-card bg-primary-50 px-3 py-3 sm:px-5 sm:py-4"><p className="text-xs font-semibold text-primary-700 sm:text-sm">{label}</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-ink sm:text-3xl">{value === undefined ? "—" : `${value}${summary?.truncated ? "+" : ""}`}</p></div>)}
     </section>
     {summary?.truncated && <p className="text-sm text-ink/60">El resumen muestra hasta 1000 fichas de esta sede.</p>}
@@ -57,7 +57,7 @@ export default function ChurchDirectory({ campusName, onOpenTeen, ...context }: 
             <label className="text-sm font-semibold">Estado<select className={field} value={archived ? "archived" : "active"} onChange={(event) => { setArchived(event.target.value === "archived"); setSelected(undefined); }}><option value="active">Activas</option><option value="archived">Archivadas</option></select></label>
           </div>
           {!archived && <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar personas">
-            {[[undefined, "Todas"], ["unassigned", "Sin responsable"], ["assigned", "Con responsable"], ["member", "Miembros"]].map(([value, label]) =>
+            {[[undefined, "Todas"], ["serving", "Sirven"], ["unassigned", "Sin seguimiento"], ["assigned", "Con seguimiento"], ["member", "Miembros"]].map(([value, label]) =>
               <button key={label} type="button" className={filter === value ? primary : outline} aria-pressed={filter === value} onClick={() => { setFilter(value as typeof filter); setSelected(undefined); }}>{label}</button>)}
           </div>}
           {status === "LoadingFirstPage" ? <p role="status">Cargando fichas…</p> :
@@ -67,7 +67,7 @@ export default function ChurchDirectory({ campusName, onOpenTeen, ...context }: 
                 <button onClick={() => setSelected(person._id)} aria-pressed={selected === person._id}
                   className={`flex min-h-24 w-full items-start gap-3 rounded-card border p-4 text-left shadow-sm transition-colors hover:bg-primary-50 focus-visible:outline-primary-600 ${selected === person._id ? "border-primary-600 bg-primary-50" : "border-ink/10 bg-card"}`}>
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 text-sm font-bold text-primary-700">{person.firstName.slice(0, 1)}{person.lastName.slice(0, 1)}</span>
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{person.firstName} {person.lastName}</span><span className="mt-1 block text-sm text-ink/60">{person.hasResponsible ? "Con responsable" : "Sin responsable"}{person.integrationStage ? ` · ${stages[person.integrationStage]}` : ""}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{person.firstName} {person.lastName}</span><span className="mt-1 block text-sm text-ink/60">{person.hasResponsible ? "Con seguimiento" : "Sin seguimiento"}{person.integrationStage ? ` · ${stages[person.integrationStage]}` : ""}</span>{person.serviceRoles.length > 0 && <span className="mt-2 block text-xs font-semibold text-primary-700">{person.serviceRoles.map(role => `${role.duty} · ${role.team}`).join(" · ")}</span>}</span>
                   <span aria-hidden="true" className="text-primary-700">›</span>
                 </button>
               </li>)}
@@ -145,6 +145,8 @@ function PersonDetail({ personId, onClose, onOpenTeen, ...context }: CampusConte
   const setRelationship = useMutation(api.people.setRelationship);
   const recordConsent = useMutation(api.people.recordConsent);
   const setMembership = useMutation(api.churchCalendar.setMembership);
+  const addServiceRole = useMutation(api.people.addServiceRole);
+  const removeServiceRole = useMutation(api.people.removeServiceRole);
   const groups = useQuery(api.churchCalendar.groups, context);
   const [editing, setEditing] = useState(false);
   const [showFamily, setShowFamily] = useState(false);
@@ -175,7 +177,7 @@ function PersonDetail({ personId, onClose, onOpenTeen, ...context }: CampusConte
         <div><dt className="font-semibold">Teléfono</dt><dd>{person.primaryPhone || "Sin registrar"}</dd></div>
         <div><dt className="font-semibold">Correo</dt><dd className="break-words">{person.email || "Sin registrar"}</dd></div>
         <div><dt className="font-semibold">Primera visita</dt><dd>{person.firstVisit || "Sin registrar"}</dd></div>
-        <div><dt className="font-semibold">Responsable</dt><dd>{responsibleName || "Sin asignar"}</dd></div>
+        <div><dt className="font-semibold">Responsable de seguimiento</dt><dd>{responsibleName || "Sin asignar"}</dd></div>
         <div className="sm:col-span-2"><dt className="font-semibold">Próxima acción</dt><dd>{person.nextAction || "Sin programar"}{person.nextActionDate ? ` · ${person.nextActionDate}` : ""}</dd></div>
       </dl>}
     <div className="flex flex-wrap gap-2">
@@ -187,6 +189,15 @@ function PersonDetail({ personId, onClose, onOpenTeen, ...context }: CampusConte
         })}>{active ? "Archivar ficha" : "Restaurar ficha"}</button>}
     </div>
     {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
+    <section className="space-y-3 border-t border-ink/10 pt-4">
+      <div><h3 className="text-base font-bold">Equipos y cargos de servicio</h3><p className="text-sm text-ink/60">Los cargos vigentes aparecen en el directorio y en el filtro Sirven. Los turnos de una fecha se gestionan en Calendario.</p></div>
+      {person.serviceRoles?.length ? <ul className="space-y-2">{person.serviceRoles.map(role => <li key={`${role.team}:${role.duty}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary-50 px-3 py-2 text-sm"><span><strong>{role.duty}</strong> · {role.team}</span>{active && <button type="button" className="font-semibold text-primary-700 underline" disabled={busy} onClick={() => void change(() => removeServiceRole({ ...args, ...role }))}>Quitar cargo</button>}</li>)}</ul> : <p className="text-sm">Sin cargo de servicio registrado.</p>}
+      {active && <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={event => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); void change(async () => { await addServiceRole({ ...args, team: String(data.get("team")), duty: String(data.get("duty")) }); form.reset(); }); }}>
+        <label className="text-sm font-semibold">Equipo<input className={field} name="team" placeholder="Ej. Alabanza" required maxLength={80} /></label>
+        <label className="text-sm font-semibold">Cargo<input className={field} name="duty" placeholder="Ej. Líder" required maxLength={120} /></label>
+        <button className={outline} disabled={busy}>Añadir cargo</button>
+      </form>}
+    </section>
     <section className="space-y-2 border-t border-ink/10 pt-4">
       <h3 className="text-base font-bold">Grupos y células</h3>
       {cells.length ? <ul className="space-y-2">{cells.map((cell) => <li key={cell._id} className="flex flex-wrap items-center justify-between gap-2 text-sm">

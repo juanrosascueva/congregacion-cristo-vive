@@ -198,6 +198,7 @@ export default defineSchema({
     firstVisit: v.optional(v.string()),
     integrationStage: v.optional(v.union(v.literal("visit"), v.literal("contacted"), v.literal("connected"), v.literal("member"))),
     responsibleUserId: v.optional(v.id("users")),
+    serviceRoles: v.optional(v.array(v.object({ team: v.string(), duty: v.string() }))),
     nextAction: v.optional(v.string()),
     nextActionDate: v.optional(v.string()),
     firstName: v.string(),

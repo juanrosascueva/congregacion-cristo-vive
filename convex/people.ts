@@ -89,7 +89,7 @@ export const campuses = query({
 });
 
 export const list = query({
-  args: { ...campusArgs, search: v.optional(v.string()), archived: v.optional(v.boolean()), filter: v.optional(v.union(v.literal("unassigned"), v.literal("assigned"), v.literal("member"))), paginationOpts: paginationOptsValidator },
+  args: { ...campusArgs, search: v.optional(v.string()), archived: v.optional(v.boolean()), filter: v.optional(v.union(v.literal("unassigned"), v.literal("assigned"), v.literal("member"), v.literal("serving"))), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const { organization } = await requireChurchCampus(ctx, args.token, args.campusId);
     const search = args.search?.trim().slice(0, 100);
@@ -104,10 +104,11 @@ export const list = query({
       ).order("desc");
     const filtered = args.filter === "unassigned" ? base.filter(q => q.eq(q.field("responsibleUserId"), undefined))
       : args.filter === "assigned" ? base.filter(q => q.neq(q.field("responsibleUserId"), undefined))
-      : args.filter === "member" ? base.filter(q => q.eq(q.field("integrationStage"), "member")) : base;
+      : args.filter === "member" ? base.filter(q => q.eq(q.field("integrationStage"), "member"))
+      : args.filter === "serving" ? base.filter(q => q.neq(q.field("serviceRoles"), undefined)) : base;
     const result = await filtered.paginate(pagination);
-    return { ...result, page: result.page.map(({ _id, firstName, lastName, integrationStage, nextActionDate, responsibleUserId }) =>
-      ({ _id, firstName, lastName, integrationStage, nextActionDate, hasResponsible: Boolean(responsibleUserId) })) };
+    return { ...result, page: result.page.map(({ _id, firstName, lastName, integrationStage, nextActionDate, responsibleUserId, serviceRoles }) =>
+      ({ _id, firstName, lastName, integrationStage, nextActionDate, hasResponsible: Boolean(responsibleUserId), serviceRoles: serviceRoles ?? [] })) };
   },
 });
 
@@ -120,7 +121,8 @@ export const summary = query({
       q.eq("organizationId", organization._id).eq("campusId", args.campusId).eq("status", "active")).take(1001);
     return { total: Math.min(people.length, 1000), truncated: people.length > 1000,
       assigned: people.slice(0, 1000).filter(person => person.responsibleUserId).length,
-      members: people.slice(0, 1000).filter(person => person.integrationStage === "member").length };
+      members: people.slice(0, 1000).filter(person => person.integrationStage === "member").length,
+      serving: people.slice(0, 1000).filter(person => person.serviceRoles?.length).length };
   },
 });
 
@@ -206,6 +208,34 @@ export const setArchived = mutation({
     }
     await ctx.db.patch(person._id, { status: args.archived ? "archived" : "active", updatedAt: new Date().toISOString() });
     await logAudit(ctx, { token: args.token, action: args.archived ? "people.archive" : "people.restore", entityType: "person", entityId: person._id });
+  },
+});
+
+export const addServiceRole = mutation({
+  args: { ...personArgs, team: v.string(), duty: v.string() },
+  handler: async (ctx, args) => {
+    const { person } = await getPerson(ctx, args);
+    if (person.status !== "active") throw new ConvexError("Restaura la ficha antes de asignar un cargo.");
+    const team = args.team.trim().replace(/\s+/g, " ");
+    const duty = args.duty.trim().replace(/\s+/g, " ");
+    const roles = person.serviceRoles ?? [];
+    if (!team || !duty || team.length > 80 || duty.length > 120) throw new ConvexError("Indica un equipo y un cargo válidos.");
+    if (roles.length >= 12) throw new ConvexError("Esta ficha ya tiene 12 cargos. Revisa los cargos vigentes.");
+    if (roles.some(role => role.team.toLowerCase() === team.toLowerCase() && role.duty.toLowerCase() === duty.toLowerCase())) throw new ConvexError("Este cargo ya está registrado.");
+    await ctx.db.patch(person._id, { serviceRoles: [...roles, { team, duty }], updatedAt: new Date().toISOString() });
+    await logAudit(ctx, { token: args.token, action: "people.serviceRole.add", entityType: "person", entityId: person._id });
+  },
+});
+
+export const removeServiceRole = mutation({
+  args: { ...personArgs, team: v.string(), duty: v.string() },
+  handler: async (ctx, args) => {
+    const { person } = await getPerson(ctx, args);
+    const roles = person.serviceRoles ?? [];
+    const remaining = roles.filter(role => role.team !== args.team || role.duty !== args.duty);
+    if (remaining.length === roles.length) throw new ConvexError("Este cargo ya no está registrado.");
+    await ctx.db.patch(person._id, { serviceRoles: remaining.length ? remaining : undefined, updatedAt: new Date().toISOString() });
+    await logAudit(ctx, { token: args.token, action: "people.serviceRole.remove", entityType: "person", entityId: person._id });
   },
 });
 
